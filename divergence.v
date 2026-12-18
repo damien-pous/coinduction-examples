@@ -82,6 +82,7 @@ Ltac done := apply done; firstorder; fail "no such assumption".
 
 (** now we can get proofs interactively *)
 Goal diverges a.
+Proof.
   init.
   play. jump b.
   save. jump d.
@@ -90,6 +91,7 @@ Goal diverges a.
 Qed.
 
 Goal diverges a.
+Proof.
   init.
   play. jump b.
   play. jump d.
@@ -99,6 +101,7 @@ Goal diverges a.
 Qed.
 
 Goal diverges a.
+Proof.
   init. 
   save. jump b.
   save. jump d.

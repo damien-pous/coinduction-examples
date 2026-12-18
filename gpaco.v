@@ -74,10 +74,11 @@ Proof. now step; cbn. Qed.
 
 (** the unsatisfactory proof (Figure 2) *)
 Goal x ~ y.
+Proof.
   coinduction R H. cbn.
   constructor.
   (** not satisfactory to have to anticipate the next step *)
-  accumulate H'.
+  accumulate as H'.
   constructor.
   (** not satisfactory to use step here (and repeat the above argument) *)
   step.                         
@@ -87,6 +88,7 @@ Goal x ~ y.
 Qed.
 
 Goal x ~ y.
+Proof.
   coinduction R H. cbn.
   constructor.
   step.
@@ -106,6 +108,7 @@ Qed.
 
 (** and we get a satisfactory proof *)
 Goal x ~ y.
+Proof.
   coinduction R H. cbn.
   constructor.
   step.

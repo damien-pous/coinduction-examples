@@ -174,8 +174,9 @@ Proof.
   coinduction R H. next.
   (* coinductive hypothesis is not strong enough *)
   
-  Restart.
-  (* we restart the proof by strengthening the invariant *)
+Restart.
+Proof.
+    (* we restart the proof by strengthening the invariant *)
   cut (x0 ~ x2 /\ x1 ~ x3). tauto. 
   coinduction R [H02 H13]. split; next.
    assumption. 
@@ -183,9 +184,10 @@ Proof.
 
   (* discovering the candidate on-the-fly, using the [accumulate] tactic 
      this tactic is based on the 'accumulation rule': x <= bt(x+y) implies x <= ty *)
-  Restart.
+Restart.
+Proof.
   coinduction R H02. next. 
-  accumulate H13. next. now symmetry.
+  accumulate as H13. next. now symmetry.
 Qed.
 
 (** an automaton with 4+5 states, actually the disjoint union of two automata with 4 and 5 states 
@@ -202,52 +204,55 @@ Canonical Structure F45: DA := {|
 |}. 
 
 (** brute-force exploration tactic *)
-Ltac explore := next; assumption || (accumulate ?; explore).
+Ltac explore := next; assumption || (accumulate as ?; explore).
 
 Goal y0 ~ z0.
 Proof.
   (* naive bisimulation: 20 pairs *)
   coinduction R H00. next.
-  accumulate    H11. next.
-  accumulate    H22. next.
-  accumulate    H33. next.
-  accumulate    H04. next.
-  accumulate    H10. next.
-  accumulate    H21. next.
-  accumulate    H32. next.
-  accumulate    H03. next.
-  accumulate    H14. next.
-  accumulate    H20. next.
-  accumulate    H31. next.
-  accumulate    H02. next.
-  accumulate    H13. next.
-  accumulate    H24. next.
-  accumulate    H30. next.
-  accumulate    H01. next.
-  accumulate    H12. next.
-  accumulate    H23. next.
-  accumulate    H34. next.
+  accumulate as H11. next.
+  accumulate as H22. next.
+  accumulate as H33. next.
+  accumulate as H04. next.
+  accumulate as H10. next.
+  accumulate as H21. next.
+  accumulate as H32. next.
+  accumulate as H03. next.
+  accumulate as H14. next.
+  accumulate as H20. next.
+  accumulate as H31. next.
+  accumulate as H02. next.
+  accumulate as H13. next.
+  accumulate as H24. next.
+  accumulate as H30. next.
+  accumulate as H01. next.
+  accumulate as H12. next.
+  accumulate as H23. next.
+  accumulate as H34. next.
   apply H00.
 
-  Restart.
+Restart.
+Proof.
   (* same naive bisimulation, but automatised *)
   coinduction R ?. explore.
 
-  Restart.
+Restart.
+Proof.
   (* bisimulation up-to equivalence: 8 pairs, but harder to automatise (feasible though) *)
   coinduction R H00. next.
-  accumulate    H11. next.
-  accumulate    H22. next.
-  accumulate    H33. next.
-  accumulate    H04. next.
-  accumulate    H10. next.
-  accumulate    H21. next.
-  accumulate    H32. next.
-  accumulate    H03. next.
+  accumulate as H11. next.
+  accumulate as H22. next.
+  accumulate as H33. next.
+  accumulate as H04. next.
+  accumulate as H10. next.
+  accumulate as H21. next.
+  accumulate as H32. next.
+  accumulate as H03. next.
   (* here we use the fact that ≃[R] is an equivalence relation *)
   now rewrite H11, <-H21, H22, <-H32, H33, <-H03. 
 
-  Restart.
+Restart.
+Proof.
   (* using a smarter candidate (possible here because the example is rather contrived) *)
   generalize y0 z0. 
   coinduction R CIH. now split. 
@@ -422,16 +427,17 @@ Goal [x0] ~ [x3].
 Proof.
   (* first a bisimulation (four pairs) *)
   coinduction R H. next.
-  accumulate H'. next.
-  accumulate H''. next.
-  accumulate H'''. next.
+  accumulate as H'. next.
+  accumulate as H''. next.
+  accumulate as H'''. next.
   rewrite <- H'''. 
   fold_app. aac_reflexivity.
 
   (* then a bisimulation up to congruence (two pairs) *)
-  Restart.
+Restart.
+Proof.
   coinduction R H. next.
-  accumulate H'. next.
+  accumulate as H'. next.
   fold_app.
   rewrite H. rewrite <-H'. fold_app. aac_reflexivity. 
 Qed.
@@ -757,7 +763,8 @@ Proof.
   - intro. apply H.
 
   (* for laws about +, this is not necessarily the shortest path... *)
-  Restart.
+Restart.
+Proof.
   intros. rewrite Brzozowski. apply cupA. 
 Qed.
 
@@ -767,7 +774,8 @@ Proof.
   - apply Bool.orb_comm.
   - intro. apply H.
 
-  Restart.
+Restart.
+Proof.
   intros. rewrite Brzozowski. apply cupC. 
 Qed.
 
@@ -777,7 +785,8 @@ Proof.
   - apply Bool.orb_diag.
   - intro. apply H.
 
-  Restart.
+Restart.
+Proof.
   intros. rewrite Brzozowski. apply cupI. 
 Qed.
 
@@ -963,7 +972,7 @@ Qed.
 Goal (a·b)^*·a ~ a·(b·a)^*.
 Proof.
   coinduction R H. next. letters; aac_normalise; rewrite !dot0x.
-  - accumulate H'. next. letters; aac_normalise; rewrite !dot0x. 
+  - accumulate as H'. next. letters; aac_normalise; rewrite !dot0x. 
     -- aac_reflexivity. 
     -- now aac_normalise.
     -- aac_normalise. now rewrite dot0x.
@@ -1074,22 +1083,22 @@ Goal a^* ≡ 1+a·a^*.
 Proof.
   apply Antimirov.
   coinduction R H. next. letters. 2: reflexivity. 
-  accumulate H'. next. letters. assumption. reflexivity. 
+  accumulate as H'. next. letters. assumption. reflexivity. 
 Qed.
 
 Goal (a·b)^*·a ≡ a·(b·a)^*.
 Proof.
   apply Antimirov. 
   coinduction R ?. next. letters; trivial.
-  accumulate ?. next. letters; trivial.
-  accumulate ?. next. letters; trivial.
+  accumulate as ?. next. letters; trivial.
+  accumulate as ?. next. letters; trivial.
 Qed.
 
 (* a first attempt at automation *)
 Ltac explore :=
   apply Antimirov;
   coinduction R ?;
-  repeat (next; letters; trivial; accumulate ?).
+  repeat (next; letters; trivial; accumulate as ?).
 
 Goal a^* ≡ 1+a·a^*.
 Proof. explore. Qed.
@@ -1102,9 +1111,9 @@ Proof.
   (* here [explore] loops forever... *)
   apply Antimirov.
   coinduction R ?; next; letters; trivial.
-  accumulate ?; next; letters; trivial.
-  accumulate ?; next; letters; trivial.
-  accumulate ?; next; letters; trivial.
+  accumulate as ?; next; letters; trivial.
+  accumulate as ?; next; letters; trivial.
+  accumulate as ?; next; letters; trivial.
   (* we need to remove duplicates to get a finite automaton *)
 Abort.  
 
@@ -1201,7 +1210,7 @@ Goal a^* ≡ a^*·a^*.
 Proof.
   apply Antimirov.
   coinduction R ?; next; letters; trivial.
-  accumulate ?; next; letters; trivial.
+  accumulate as ?; next; letters; trivial.
   (* by using lemma [reduce], we can sort or lists an remove duplicates *)
   apply reduce.
   cbn.
@@ -1213,7 +1222,7 @@ Qed.
 Ltac explore :=
   apply Antimirov;
   coinduction R ?;
-  repeat (next; letters; apply reduce; cbn; trivial; accumulate ?).
+  repeat (next; letters; apply reduce; cbn; trivial; accumulate as ?).
 
 Goal (a·b)^*·a ≡ a·(b·a)^*.
 Proof. explore. Qed.

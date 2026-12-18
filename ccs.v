@@ -707,6 +707,7 @@ Proof. intro. rewrite dC, dD. split; intros ? ? T; inversion_clear T; eauto with
 
 (** the proof by enhanced bisimulation *)
 Goal A ~ B /\ C ~ D.
+Proof.
   coinduction R [AB CD]. split.
   apply bAB. now rewrite CD.     (* apply prf_t. now symmetry.  *)
   apply bCD. now rewrite AB, CD. (* now apply par_t.  *)
@@ -714,8 +715,9 @@ Qed.
 
 (** refining the candidate on-the-fly, using the [accumulate] tactic *)
 Goal A ~ B.
+Proof.
   coinduction R AB.
   apply bAB. apply prf_chain.
-  symmetry. accumulate CD. 
+  symmetry. accumulate as CD. 
   apply bCD. now rewrite AB, CD. 
 Qed.

@@ -1,10 +1,11 @@
+PACKAGE_NAME = rocq-coinduction-examples
 KNOWNTARGETS := RocqMakefile
 KNOWNFILES   := Makefile _RocqProject
 
 .DEFAULT_GOAL := invoke-rocqmakefile
 
 RocqMakefile: Makefile _RocqProject
-	$(ROCQBIN)rocq makefile -f _RocqProject -docroot . -o RocqMakefile
+	$(ROCQBIN)rocq makefile -f _RocqProject --rocq-package $(PACKAGE_NAME) --legacy-support -o RocqMakefile
 
 invoke-rocqmakefile: RocqMakefile
 	$(MAKE) --no-print-directory -f RocqMakefile $(filter-out $(KNOWNTARGETS),$(MAKECMDGOALS))
