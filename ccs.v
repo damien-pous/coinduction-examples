@@ -93,17 +93,25 @@ Module CCS(Export M: N).
 
  (** the function defining (strong) simulations and similarity *)
  Program Definition s: mon (S -> S -> Prop) :=
-   {| body R p q :=
-        forall l p', trans l p p' -> exists2 q', trans l q q' & R p' q' |}.
+   mfun R => fun p q => forall l p', trans l p p' -> exists2 q', trans l q q' & R p' q'.
  Next Obligation. cbv. firstorder. Qed.
  
  (** the symmetrised version, defining (strong) bisimulations and bisimilarity *)
- Abbreviation b := (cap s (comp converse (comp s converse))).
-
+ (* TMP: [cap] is defined in a convoluted way in PartialOrders, which makes it inefficient
+    for now we refrain from using it, and we define b explicitly*)
+ (* Definition b: mon (S -> S -> Prop) := cap s (converse ∘ s ∘ converse). *)
+ Program Definition b: mon (S -> S -> Prop) :=
+   mfun R => fun p q =>
+              (forall l p', trans l p p' -> exists2 q', trans l q q' & R p' q')
+              /\ (forall l q', trans l q q' -> exists2 p', trans l p p' & R p' q').
+ Next Obligation. cbv. firstorder. Qed.
+ Instance bs: Symmetrical converse b s.
+ Proof. done. Qed.              (* this Qed takes loong because of the complex definition of cap *)
+ 
  Notation "p ~ q" := (gfp b p%ccs q%ccs) (at level 70).
  (** notations  for easing readability in proofs by enhanced coinduction *)
- Infix "[~]" := (`_) (at level 79). 
- Infix "{~}" := (b `_) (at level 79).
+ Infix "[~]" := (` _) (at level 79, only printing). 
+ Infix "{~}" := (b ` _) (at level 79, only printing).
 
  
  (** Some valid laws  *)
@@ -211,29 +219,29 @@ Module CCS(Export M: N).
    remember (!p0 ∥ p0)%ccs as rpp. destruct H; try discriminate. 
     destruct (rep_trans _ _ _ H p0) as [???]; clear H. congruence. 
     injection E. injection Heqrpp. intros. subst. clear E Heqrpp. eexists. eauto with ccs. 
-    rewrite H1. now rewrite (parC (rep _)), <-parA, <-unfold_rep.
+    rewrite H1. now rewrite (parC (rep _)) -parA -unfold_rep.
     
     injection E. injection Heqrpp. intros. subst. clear E Heqrpp. eexists. eauto with ccs.
-    now rewrite parA, <-unfold_rep.
+    now rewrite parA -unfold_rep.
     
     destruct (rep_trans _ _ _ H p0) as [???]; clear H. congruence. 
     injection E. injection Heqrpp. intros. subst. clear E Heqrpp. 
     inversion H1; subst; clear H1; (eexists; [eauto with ccs|]).
-    rewrite H2. now rewrite (parC p'0), parA, <-unfold_rep, (parC q'), parA. 
-    rewrite H2. now rewrite parA, <-unfold_rep, (parC q'), parA.
+    rewrite H2. now rewrite (parC p'0) parA -unfold_rep (parC q') parA. 
+    rewrite H2. now rewrite parA -unfold_rep (parC q') parA.
 
     destruct (rep_trans _ _ _ H p0) as [???]; clear H. congruence. 
     injection E. injection Heqrpp. intros. subst. clear E Heqrpp. 
     inversion H1; subst; clear H1; (eexists; [eauto with ccs|]).
-    rewrite H2. now rewrite (parC p'0), parA, <-unfold_rep, parA. 
-    rewrite H2. now rewrite parA, <-unfold_rep, parA.
+    rewrite H2. now rewrite (parC p'0) parA -unfold_rep parA. 
+    rewrite H2. now rewrite parA -unfold_rep parA.
  Qed.
 
  (** Proposition 8.2(ii) *)
  Proposition rep_trans' p l p1: trans l (p ∥ p) p1 -> exists2 p0, trans l (!p) p0 & p0 ~ !p ∥ p1.
  Proof.
    assert (E: !p ∥ (p∥p) ~ !p).
-    now rewrite parA, <-2unfold_rep.
+    now rewrite parA -2!unfold_rep.
    intros H.
    assert (H': trans l (!p ∥ (p∥p)) (!p∥p1)) by auto with ccs.
    destruct (proj1 (gfp_pfp b _ _ E) _ _ H'). eexists. eauto with ccs. symmetry. assumption.
@@ -248,17 +256,17 @@ Module CCS(Export M: N).
    apply (Proper_symchain 1).
    intros R HR p q Hpq l p0 Hp0.
    apply rep_trans in Hp0 as [p1 ppp1 p0p1]. 
-   assert (H: b `R (par p p) (par q q)) by now apply par_chain.
+   assert (H: b `R (par p p) (par q q)) by exact: par_chain.
    destruct (proj1 H _ _ ppp1) as [q1 qqq1 p1q1].
    apply rep_trans' in qqq1 as [q0 Hq0 q0q1].
    eexists. eassumption.
-   now rewrite p0p1, q0q1, Hpq, p1q1.
+   rewrite p0p1 q0q1. now rewrite ->Hpq, p1q1.
  Qed.
 
  (** more laws  *)
  
  Lemma parp0 p: p ∥ 0 ~ p.
- Proof. now rewrite parC, par0p. Qed.
+ Proof. now rewrite parC par0p. Qed.
 
  Section s.
  Context {R: Chain b}.
@@ -267,7 +275,7 @@ Module CCS(Export M: N).
  #[export] Instance par_Commutative: Commutative `R par.
  Proof. intros ??. now rewrite parC. Qed.
  #[export] Instance par_Unit: Unit `R par 0%ccs.
- Proof. split; intro; now rewrite ?par0p, ?parp0. Qed.
+ Proof. split; intro; now rewrite ?par0p ?parp0. Qed.
  End s.
 
  Lemma plsC: forall p q, p+q ~ q+p.
@@ -296,7 +304,7 @@ Module CCS(Export M: N).
  Qed.
    
  Lemma plsp0 p: p + 0 ~ p.
- Proof. now rewrite plsC, pls0p. Qed.   
+ Proof. now rewrite plsC pls0p. Qed.   
 
  Section s.
  Context {R: Chain b}.
@@ -307,7 +315,7 @@ Module CCS(Export M: N).
  #[export] Instance pls_Idempotent: Idempotent `R pls%ccs.
  Proof. repeat intro; now rewrite plsI. Qed.
  #[export] Instance pls_Unit: Unit `R pls 0%ccs.
- Proof. split; intro; now rewrite ?pls0p, ?plsp0. Qed.
+ Proof. split; intro; now rewrite ?pls0p ?plsp0. Qed.
  End s.
 
  Lemma new_new: forall a b p, new a (new b p) ~ new b (new a p).
@@ -395,14 +403,14 @@ Module CCS(Export M: N).
  Lemma prf_tau_new_i c p: freshp c p -> prf tau p ~ new c (prf (out c) 0 ∥ prf (inp c) p).
  Proof.
    intro. rewrite <- prf_tau_new.
-   rewrite new_gc. aac_reflexivity.
+   rewrite new_gc. 2: aac_reflexivity.
    now repeat constructor.
  Qed.
  
  Lemma prf_tau_new_o c p: freshp c p -> prf tau p ~ new c (prf (out c) p ∥ prf (inp c) 0).
  Proof.
    intro. rewrite <- prf_tau_new.
-   rewrite new_gc. aac_reflexivity.
+   rewrite new_gc. 2: aac_reflexivity.
    now repeat constructor.
  Qed.
 
@@ -445,7 +453,7 @@ Module CCS(Export M: N).
  Proof.
    coinduction R H.
    split; intros a p' T; cbn; inverse_trans';
-     (eexists; [eauto with ccs|rewrite ?H1, ?H3, H; aac_reflexivity]).
+     (eexists; [eauto with ccs|rewrite ?H1 ?H3 H; aac_reflexivity]).
  Qed.
 
  Lemma rep_invol p: !(!p) ~ !p.
@@ -453,28 +461,28 @@ Module CCS(Export M: N).
    coinduction R H.
    split; intros l p' T; cbn.
    - inverse_trans'.
-     eexists. eauto with ccs. rewrite H1, H2. aac_rewrite<-unfold_rep. rewrite H. aac_reflexivity.
-     eexists. eauto with ccs. rewrite H1, H4. aac_rewrite<-unfold_rep. rewrite H. aac_reflexivity. 
-     eexists. eauto with ccs. rewrite H3, H2, H4. do 2 aac_rewrite<-unfold_rep. rewrite H. aac_reflexivity.     
+     eexists. eauto with ccs. rewrite H1 H2. aac_rewrite<-unfold_rep. rewrite H. aac_reflexivity.
+     eexists. eauto with ccs. rewrite H1 H4. aac_rewrite<-unfold_rep. rewrite H. aac_reflexivity. 
+     eexists. eauto with ccs. rewrite H3 H2 H4. do 2 aac_rewrite<-unfold_rep. rewrite H. aac_reflexivity.     
    - destruct (rep_trans T) as [? _ E].
      eexists. eauto with ccs. rewrite E. aac_rewrite<-unfold_rep. rewrite H. aac_reflexivity. 
  Qed.
 
  Lemma rep_idem p: !p ~ !p ∥ !p.
- Proof. now rewrite <-rep_pls, plsI. Qed.
+ Proof. now rewrite -rep_pls plsI. Qed.
 
  Lemma rep_par p q: !(p ∥ q) ~ !p ∥ !q.
  Proof.
    coinduction R H.
    split; intros a p' T; cbn; inverse_trans';
-     (eexists; [eauto with ccs|rewrite ?H1, ?H3, H; repeat aac_rewrite <-unfold_rep; aac_reflexivity]).
+     (eexists; [eauto with ccs|rewrite ?H1 ?H3 H; repeat aac_rewrite <-unfold_rep; aac_reflexivity]).
  Qed.
 
  Lemma rep_prf_trans a p b p': trans b (!prf a p) p' -> a=b /\ p' ~ p ∥ !prf a p.
  Proof.
    intro T. apply rep_trans in T as [p'' T E].
    inverse_trans; split; trivial;
-     rewrite E; rewrite unfold_rep at 2.
+     rewrite E; rewrite {2}unfold_rep.
    aac_reflexivity. aac_reflexivity. 
  Qed.
  
@@ -521,17 +529,17 @@ Module CCS(Export M: N).
      eexists; eauto with ccs; rewrite H1; clear H1; aac_rewrite H; apply par_chain; trivial;
        (* last step just to improve setoid_rewriting performances *)
        apply sub_gfp_Chain.
-   - rewrite <-prf_prf_tau_new_i by assumption.
-     rewrite new_gc by assumption.
+   - rewrite -prf_prf_tau_new_i//.
+     rewrite new_gc//.
      aac_reflexivity.
-   - rewrite <-prf_prf_tau_new_o by assumption. 
-     rewrite new_gc by assumption.
+   - rewrite -prf_prf_tau_new_o//. 
+     rewrite new_gc//.
      aac_reflexivity.
-   - rewrite <-prf_prf_tau_new_i by assumption.
-     rewrite new_gc by assumption.
+   - rewrite -prf_prf_tau_new_i//.
+     rewrite new_gc//.
      aac_reflexivity.
-   - rewrite <-prf_prf_tau_new_o by assumption. 
-     rewrite new_gc by assumption.
+   - rewrite -prf_prf_tau_new_o//. 
+     rewrite new_gc//.
      aac_reflexivity.
  Qed.
 
@@ -569,17 +577,24 @@ Module CCS(Export M: N).
 
  (** the function defining weak simulations and similarity *)
  Program Definition w: mon (S -> S -> Prop) :=
-   {| body R p q :=
-        forall l p', trans l p p' -> exists2 q', wtrans l q q' & R p' q' |}.
+   mfun R => fun p q =>
+              forall l p', trans l p p' -> exists2 q', wtrans l q q' & R p' q'.
  Next Obligation. cbv. firstorder. Qed.
  
  (** the symmetrised version, defining weak bisimulations and bisimilarity *)
- Abbreviation wb := (cap w (comp converse (comp w converse))).
+ (* Abbreviation wb := (cap w (comp converse (comp w converse))). *)
+ Program Definition wb: mon (S -> S -> Prop) :=
+   mfun R => fun p q =>
+              (forall l p', trans l p p' -> exists2 q', wtrans l q q' & R p' q')
+              /\ (forall l q', trans l q q' -> exists2 p', wtrans l p p' & R p' q').
+ Next Obligation. cbv. firstorder. Qed.
+ Instance wbs: Symmetrical converse wb w.
+ Proof. done. Qed.              (* this Qed takes loong because of the complex definition of cap *)
 
  Notation "p ≈ q" := (gfp wb p%ccs q%ccs) (at level 70).
  (** notations  for easing readability in proofs by enhanced coinduction *)
- Infix "[≊]" := (elem (b:=wb) _) (at level 80). 
- Infix "{≊}" := (wb (elem (b:=wb) _)) (at level 80).
+ Infix "[≊]" := (Chain'_elem (f:=wb) _) (at level 80). 
+ Infix "{≊}" := (wb (Chain'_elem (f:=wb) _)) (at level 80).
 
  (** elements of the final chain are reflexive and symmetric *)
  #[export] Instance Reflexive_wt: forall {R: Chain wb}, Reflexive `R.
@@ -596,7 +611,7 @@ Module CCS(Export M: N).
  Proof.
    step. split.
    - intros l p' H. exists p'. apply wcons with p; auto with ccs. reflexivity.
-   - intros l p' H. inverse_trans. exists p'; eauto with ccs. cbn. reflexivity. 
+   - intros l p' H. inverse_trans. exists p'; eauto with ccs. 
  Qed.
 
 
@@ -611,9 +626,9 @@ Module CCS(Export M: N).
     replace n with 0 in N'. inversion N'.
     clear N'. destruct k. assumption.
     destruct N as [? N' ?]. inversion N'.
-   rewrite weak_tau. coinduction R CIH. split.
+   rewrite ->weak_tau. coinduction R CIH. split.
     intros l p' pp'. inverse_trans. exists 0; auto with ccs.
-    rewrite weak_tau. assumption. 
+    rewrite ->weak_tau. assumption. 
     intros l q' qq'. inverse_trans. 
  Qed.
 
@@ -639,35 +654,35 @@ Module CCS(Export M: N).
  Qed.
 
  (* TODO: better interaction with RelationAlgebra *)
- Lemma cnv_wt (R: Chain wb): RelationAlgebra.lattice.weq ((`R: hrel _ _)^°) (`R).
- Proof.
+ Lemma cnv_wt (R: Chain wb): weq ((`R: hrel _ _)^°) (`R).
+ Proof. 
    apply RelationAlgebra.lattice.antisym; intros ???.
    now eapply Symmetric_wt.
    now eapply Symmetric_wt in H.
  Qed.
- Lemma cnv_gfp: RelationAlgebra.lattice.weq ((gfp wb: hrel _ _)^°) (gfp wb).
+ Lemma cnv_gfp: weq ((gfp wb: hrel _ _)^°) (gfp wb).
  Proof. apply cnv_wt. Qed.
  
  (** by symmetry, similar result for left-to-right game *)
  Lemma weak_game_lr l: cnv _ _ (wtrans l: hrel _ _) ⋅ gfp wb ≦ (gfp wb: hrel _ _) ⋅ cnv _ _ (wtrans l).
- Proof. cnv_switch. rewrite 2cnvdot, cnv_invol, cnv_gfp. apply weak_game_rl. Qed.
+ Proof. cnv_switch. rewrite ->2cnvdot, ->cnv_invol, cnv_gfp. apply weak_game_rl. Qed.
 
  (** left-to-right game on weak transitions *)
  Lemma weak_game p q l p': wtrans l p p' -> p ≈ q -> exists2 q', p' ≈ q' & wtrans l q q'.
  Proof. intros pp' pq. apply weak_game_lr. now exists p. Qed.
-
+ 
  #[export] Instance Equivalence_wbisim: Equivalence (gfp wb).
  Proof.
    split. apply Reflexive_wt. apply Symmetric_wt.
    assert (square (gfp wb) <= gfp wb) as H.
-    apply leq_gfp. apply symmetric_pfp.
-     rewrite converse_square. apply square. simpl. apply cnv_gfp. (* TODO: rework, coinduction.rel vs relationalgebra.rel *)
+    apply: gfp_ind. apply: symmetric_pfp.
+     rewrite converse_square. apply monotone. apply: (weq_leq _ _ cnv_gfp). (* TODO: rework, coinduction.rel vs relationalgebra.rel *)
     intros x z [y xy yz] l x' xx'. 
     apply (gfp_pfp wb) in xy as [xy _].
     destruct (xy _ _ xx') as [y' yy' x'y'].
-    destruct (weak_game _ _ yy' yz) as [z' y'z' zz'].
+    destruct (weak_game _ _ _ _ yy' yz) as [z' y'z' zz'].
     exists z'. assumption. now exists y'.  
-   intros x y z xy yz. apply H. now exists y.
+   intros x y z xy yz. apply: H. now exists y.
  Qed.
 
  (* TODO: up to context for weak bisimulations, expansion, up to expansion 
@@ -701,16 +716,16 @@ Proof. apply Sd. Qed.
 
 (** Utilities to factor code thanks to the (relative) determinism of the considered processes *)
 Lemma bAB (R: S -> S -> Prop): R (inp c >> D) (inp c >> C) -> b R A B.
-Proof. intro. rewrite dA, dB. split; intros ? ? T; inversion_clear T; eauto with ccs. Qed.
+Proof. intro. rewrite dA dB. split; intros ? ? T; inversion_clear T; eauto with ccs. Qed.
 Lemma bCD (R: S -> S -> Prop): R (A ∥ C) (B ∥ D) -> b R C D.
-Proof. intro. rewrite dC, dD. split; intros ? ? T; inversion_clear T; eauto with ccs. Qed.
+Proof. intro. rewrite dC dD. split; intros ? ? T; inversion_clear T; eauto with ccs. Qed.
 
 (** the proof by enhanced bisimulation *)
 Goal A ~ B /\ C ~ D.
 Proof.
   coinduction R [AB CD]. split.
-  apply bAB. now rewrite CD.     (* apply prf_t. now symmetry.  *)
-  apply bCD. now rewrite AB, CD. (* now apply par_t.  *)
+  apply bAB. now rewrite CD.    (* apply prf_t. now symmetry.  *)
+  apply bCD. now rewrite AB CD. (* now apply par_t.  *)
 Qed.
 
 (** refining the candidate on-the-fly, using the [accumulate] tactic *)
@@ -719,5 +734,5 @@ Proof.
   coinduction R AB.
   apply bAB. apply prf_chain.
   symmetry. accumulate as CD. 
-  apply bCD. now rewrite AB, CD. 
+  apply bCD. now rewrite AB CD. 
 Qed.

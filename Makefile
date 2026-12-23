@@ -1,4 +1,4 @@
-PACKAGE_NAME = rocq-coinduction-examples
+PACKAGE_NAME = rocq-coinduction
 KNOWNTARGETS := RocqMakefile
 KNOWNFILES   := Makefile _RocqProject
 

@@ -1,5 +1,7 @@
 -arg -w -arg -undo-batch-mode
 -arg -w -arg -projection-no-head-constant
+-arg -w -arg -rewrite-rw
+-arg -w -arg -notation-incompatible-prefix
 
 -R . CoinductionExamples
 

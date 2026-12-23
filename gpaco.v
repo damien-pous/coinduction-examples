@@ -40,18 +40,13 @@ Inductive b' (R: rel): rel' :=
 | bTauR: forall s t, b' R s (obs t) -> b' R s (TauF t)
 | bVis: forall s t, R s t -> forall n, b' R (VisF n s) (VisF n t).
 
-Program Definition b: mon rel := {| body R x y := b' R (obs x) (obs y) |}.
+Program Definition b: mon rel := mfun R => fun x y => b' R (obs x) (obs y).
 Next Obligation.
   cbv. intros R S H.
   induction 1; constructor; auto.
 Qed.
 
 Infix "~" := (gfp b) (at level 70). 
-Notation "x ≃[ R ] y" := (`R x y) (at level 79).
-Notation "x ≃ y" := (`_ x y) (at level 79). 
-Notation "x [≃] y" := (b `_ x y) (at level 79).
-
-
 
 (** elements of the final chain are reflexive *)
 #[export] Instance Reflexive_b' {R} {HR: Reflexive R}: Reflexive (b' R).
@@ -70,7 +65,7 @@ Proof.
 Qed.
 
 Lemma unfold x: x ~ inj (obs x).
-Proof. now step; cbn. Qed.
+Proof. exact/(pfp_gfp b). Qed.
 
 (** the unsatisfactory proof (Figure 2) *)
 Goal x ~ y.
@@ -81,7 +76,7 @@ Proof.
   accumulate as H'.
   constructor.
   (** not satisfactory to use step here (and repeat the above argument) *)
-  step.                         
+  step.
   constructor. cbn.
   constructor.
   assumption.
@@ -99,10 +94,8 @@ Abort.
 (** we solve the issue by using an up-to technique: "up-to tau steps on the left"  *)
 Proposition tau_l: forall {R: Chain b} x y, `R x y ->  `R (Tau x) y.
 Proof.
-  (* TODO: improve the need to specify the predicate *)
-  apply (tower (P:=fun R: _ -> _ -> Prop => forall x y, R x y ->  R (Tau x) y)). 
-  - intros P HP x y xy R PR. apply HP; auto. 
-  - intros. now apply bTauL. 
+  (* we use directly the [chain_induction] tactic here, to proceed by induction on the chain *)
+  chain_induction=>R IH x y. exact: bTauL. 
 Qed.
 
 

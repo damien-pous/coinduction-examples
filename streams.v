@@ -13,24 +13,23 @@ Module streams.
  Definition tl (s: S) := let 'cons _ q := s in q. 
 
  (** the following function characterises (extensional) equality of streams *)
- Program Definition b: mon (S -> S -> Prop) :=
-   {| body R s t := hd s = hd t /\ R (tl s) (tl t) |}.
- Next Obligation. firstorder. Qed.
+ Program Definition b: mon (S -> S -> Prop) := mfun R => fun s t => hd s = hd t /\ R (tl s) (tl t).
+ Next Obligation. cbv. firstorder. Qed.
 
  (** associated relation *)
  Infix "~" := (gfp b) (at level 70).
  
  (** notations  for easing readability in proofs by enhanced coinduction *)
- Infix "[~]" := (`_) (at level 70). 
- Infix "{~}" := (b `_) (at level 70). 
+ Infix "[~]" := (` _) (at level 70, only printing). 
+ Infix "{~}" := (b ` _) (at level 70, only printing). 
    
  (** elements of the final chain are equivalence relations *)
- #[export] Instance Equivalence_t {R: Chain b}: Equivalence `R.
+ #[export] Instance Equivalence_chain: forall {R: Chain b}, Equivalence `R.
  Proof.
-   constructor; revert R.
-   - apply Reflexive_chain. intros R HR x. now split.
-   - apply Symmetric_chain. intros R HR x y []. now split; symmetry.
-   - apply Transitive_chain. intros R HR x y z [] []. split. congruence. etransitivity; eauto. 
+   apply: Equivalence_chain=>R HR; split. 
+   - intros x. now split.
+   - intros x y []. now split; symmetry.
+   - intros x y z [] []. split. congruence. etransitivity; eauto. 
  Qed.
  
  #[export] Instance hd_bisim: Proper (gfp b ==> eq) hd.
@@ -53,9 +52,9 @@ Module streams.
     apply HR.
  Qed.
 
- Lemma plus_0x x: c 0 + x ~ x.
+ Lemma plus_0x: forall x, c 0 + x ~ x.
  Proof.
-   revert x. coinduction R HR. intro x. split; simpl.
+   coinduction R HR. intro x. split; simpl.
     reflexivity.
     apply HR.
  Qed. 
@@ -85,7 +84,7 @@ Module streams.
  Infix "@" := shuf (at level 40, left associativity).
  Axiom hd_shuf: forall s t, hd (s @ t) = (hd s * hd t)%nat.
  Axiom tl_shuf: forall s t, tl (s @ t) = tl s @ t + s @ tl t.
- Ltac ssimpl := repeat (rewrite ?hd_shuf, ?tl_shuf; simpl hd; simpl tl).
+ Ltac ssimpl := repeat (rewrite ?(hd_shuf,tl_shuf); simpl hd; simpl tl).
  
  Lemma shuf_0x: forall x, c 0 @ x ~ c 0.
  Proof.
@@ -98,29 +97,29 @@ Module streams.
  Proof.
    coinduction R HR. intros x. split; ssimpl.
     lia.
-    rewrite shuf_0x, plus_0x. apply HR.
+    rewrite shuf_0x plus_0x. apply HR.
  Qed.
 
  Lemma shufC: forall x y, x @ y ~ y @ x.
  Proof.
    coinduction R HR. intros x y. split; ssimpl.
     nia.
-    now rewrite HR, plusC, HR. 
+    now rewrite HR plusC HR. 
  Qed.
  
  Lemma shuf_x_plus: forall x y z, x @ (y + z) ~ x@y + x@z.
  Proof.
    coinduction R HR. intros x y z. split; ssimpl.
     nia. 
-    rewrite 2HR. rewrite 2plusA. 
+    rewrite 2!HR. rewrite 2!plusA. 
     apply plus_chain. 2: reflexivity.
-    rewrite <-2plusA. 
+    rewrite -2!plusA. 
     apply plus_chain. reflexivity. now rewrite plusC.
  Qed.
 
  Lemma shuf_plus_x: forall x y z, (y + z)@x ~ y@x + z@x.
  Proof.
-   intros. rewrite shufC, shuf_x_plus.
+   intros. rewrite shufC shuf_x_plus.
    apply plus_chain; apply shufC.
  Qed.
 
@@ -128,7 +127,7 @@ Module streams.
  Proof.
    coinduction R HR. intros x y z. split; ssimpl.
     nia.
-    rewrite shuf_x_plus, shuf_plus_x. rewrite 3HR.
+    rewrite shuf_x_plus shuf_plus_x. rewrite 3!HR.
     now rewrite plusA. 
  Qed.
 
@@ -140,7 +139,7 @@ Module streams.
    pose proof xy as [xy0 xy'].
    pose proof uv as [uv0 uv'].
    split; ssimpl. congruence.
-   now rewrite xy', uv', xy, uv.
+   rewrite xy' uv'. now rewrite ->xy, ->uv.
  Qed.
  
  
@@ -151,7 +150,7 @@ Module streams.
  Infix "*" := mult.
  Axiom hd_mult: forall s t, hd (s * t) = (hd s * hd t)%nat.
  Axiom tl_mult: forall s t, tl (s * t) = tl s * t + c (hd s) * tl t.
- Ltac msimpl := repeat (rewrite ?hd_mult, ?tl_mult; simpl hd; simpl tl).
+ Ltac msimpl := repeat (rewrite ?(hd_mult,tl_mult); simpl hd; simpl tl).
 
  Lemma mult_0x: forall x, c 0 * x ~ c 0.
  Proof.
@@ -171,23 +170,23 @@ Module streams.
  Proof.
    coinduction R HR. intros x. split; msimpl.
     lia.
-    rewrite mult_0x, plus_0x. apply HR.
+    rewrite mult_0x plus_0x. apply HR.
  Qed.
 
  Lemma mult_x1: forall x, x * c 1 ~ x.
  Proof.
    coinduction R HR. intros x. split; msimpl.
     lia.
-    rewrite mult_x0, plusC, plus_0x. apply HR.
+    rewrite mult_x0 plusC plus_0x. apply HR.
  Qed.
 
  Lemma mult_x_plus: forall x y z, x * (y + z) ~ x*y + x*z.
  Proof.
    coinduction R HR. intros x y z. split; msimpl.
     nia. 
-    rewrite 2HR. rewrite 2plusA. 
+    rewrite 2!HR. rewrite 2!plusA. 
     apply plus_chain. 2: reflexivity.
-    rewrite <-2plusA. 
+    rewrite -2!plusA. 
     apply plus_chain. reflexivity. now rewrite plusC.
  Qed.
 
@@ -202,7 +201,7 @@ Module streams.
  Proof.
    coinduction R HR. clear HR. split; msimpl.
     reflexivity.
-    now rewrite mult_0x, mult_x0, plus_0x.
+    now rewrite mult_0x mult_x0 plus_0x.
  Qed.
 
  (** convolution product preserves the final chain  *)
@@ -213,16 +212,16 @@ Module streams.
    pose proof xy as [xy0 xy'].
    pose proof uv as [uv0 uv'].
    split; msimpl. congruence.
-   now rewrite xy', uv', xy0, uv.
+   rewrite xy' uv'. now rewrite ->xy0, uv.
  Qed.
  
  Lemma mult_plus_x: forall x y z, (y + z) * x ~ y*x + z*x.
  Proof.
    coinduction R HR. intros x y z. split; msimpl.
     nia. 
-    rewrite c_plus, 2HR, 2plusA.
+    rewrite c_plus 2!HR 2!plusA.
     apply plus_chain. 2: reflexivity.
-    rewrite <-2plusA. 
+    rewrite -2!plusA. 
     apply plus_chain. reflexivity. now rewrite plusC.
  Qed.
  
@@ -230,8 +229,8 @@ Module streams.
  Proof.
    coinduction R HR. intros x y z. split; msimpl.
     nia.
-    rewrite mult_x_plus. rewrite 3HR.
-    rewrite plusA, <-mult_plus_x.
+    rewrite mult_x_plus. rewrite 3!HR.
+    rewrite plusA -mult_plus_x.
     now rewrite c_mult.
  Qed.
 
@@ -242,7 +241,7 @@ Module streams.
  Proof.
    coinduction R HR. intro x. split; msimpl.
     nia.
-    now rewrite mult_0x, mult_x0, plusC, HR.
+    now rewrite mult_0x mult_x0 plusC HR.
  Qed.
 
  Definition X := cons 0 (c 1).
@@ -251,35 +250,35 @@ Module streams.
  Proof.
    coinduction R HR. clear HR. split; msimpl.
     nia.
-    now rewrite mult_0x, mult_1x, plus_0x, plusC, plus_0x.
+    now rewrite mult_0x mult_1x plus_0x plusC plus_0x.
  Qed.
 
  Lemma multC_11 x: tl (X * x) ~ x.
  Proof.
    coinduction R HR. clear HR. split; msimpl.
     nia.
-    now rewrite !mult_0x, mult_1x, 2plus_0x, plusC, plus_0x.
+    now rewrite !mult_0x mult_1x 2!plus_0x plusC plus_0x.
  Qed.
  
  Lemma multC_X: forall x, X * x ~ x * X. 
  Proof.
    coinduction R HR. intro x. split; msimpl.      
     nia. 
-    rewrite mult_0x, mult_1x, mult_x1.
-    rewrite plusC, plus_0x.
-    rewrite plusC. now rewrite <-HR, <-expand.
+    rewrite mult_0x mult_1x mult_x1.
+    rewrite plusC plus_0x.
+    rewrite plusC. now rewrite -HR -expand.
  Qed.
  
  Lemma multC: forall x y, x * y ~ y * x.
  Proof.
    coinduction R HR. intros x y. split.
     msimpl; nia.
-    rewrite (expand x) at 1. rewrite mult_plus_x. simpl tl.
-    rewrite <-multA, multC_11.
+    rewrite {1}(expand x). rewrite mult_plus_x. simpl tl.
+    rewrite -multA multC_11.
     rewrite (HR (tl x)).
-    rewrite multC_n. rewrite <-(multC_11 (y*tl x)).
-    rewrite multA, multC_X.
-    rewrite (expand x) at 3. rewrite mult_x_plus.
+    rewrite multC_n. rewrite -(multC_11 (y*tl x)).
+    rewrite multA multC_X.
+    rewrite {3}(expand x). rewrite mult_x_plus.
     now rewrite multA. 
  Qed.
 

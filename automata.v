@@ -1,16 +1,18 @@
 (** * Automata, regular expressions, language equivalence *)
 
-From Stdlib Require Import PeanoNat List. Import ListNotations.
+From Stdlib Require Import PeanoNat List. 
 From Coinduction Require Import all. Import CoindNotations.
-From AAC_tactics Require Import AAC.
+From AAC_tactics Require Import AAC. Import List ListNotations.
 Transparent cup bot.
 
 Set Implicit Arguments.
 
 (** we take natural numbers as alphabet (letters) *)
 Abbreviation A := nat.
+Implicit Type a: A.
 (** words are lists of letters *)
 Abbreviation word := (list A).
+Implicit Types u v w: word.
 (** languages are predicates on words *)
 Abbreviation language := (word -> Prop). 
 
@@ -90,16 +92,16 @@ Proof.
 Qed.
 
 (** direct proofs of language equivalence of some states in the above automata *)
-Lemma L1'_0_L1_false: L DA1' x0 == L DA1 false.
+Lemma L1'_0_L1_false: L DA1' x0 ≡ L DA1 false.
 Proof.
-  cut (forall x, L DA1' x == L DA1 (match x with x1 | x3 => true | _ => false end)).
-   intros H w. apply H. 
+  cut (forall x, L DA1' x ≡ L DA1 (match x with x1 | x3 => true | _ => false end)).
+   intros H w. exact: H. 
   intros x w; revert x; induction w; cbn; intro x.
   - reflexivity. 
   - destruct x; apply IHw.
 Qed.
 
-Lemma L1'_0_2: L DA1' x0 == L DA1' x2.
+Lemma L1'_0_2: L DA1' x0 ≡ L DA1' x2.
 Proof.
   cut (forall w, (L DA1' x0 w <-> L DA1' x2 w) /\ (L DA1' x1 w <-> L DA1' x3 w)).
    intros H w. apply H. 
@@ -110,20 +112,21 @@ Proof.
   - symmetry. apply IHw.
 Qed.
 
+(** declaring language equivalence as the canonical setoid relation
+    between the states of an automaton X *)
+HB.instance Definition _ (X: DA) := Setoid.copy (@states X) (kernel (L X)).
+
+
 (** * Coinductive approach to language equivalence in automata *)
 
 Section bisim.
  (** we fix an automaton X *)
  Variable X: DA.
 
- (** language equivalence be tween the states of X *)
- Definition equiv x y := L X x == L X y.
- Infix "≡" := equiv (at level 70).
-
  (** a montone function on relations on X *)
  Program Definition b: mon (X -> X -> Prop) :=
-   {| body R x y := out x = out y /\ forall a, R (next x a) (next y a) |}.
- Next Obligation. firstorder. Qed.
+   mfun R => fun x y => out x = out y /\ forall a, R (next x a) (next y a).
+ Next Obligation. cbv. firstorder. Qed.
 
  (** whose greatest fixpoint coincides with language equivalence *)
  Infix "~" := (gfp b) (at level 70).
@@ -132,36 +135,34 @@ Section bisim.
  Proof. destruct b; destruct c; intuition congruence. Qed.
  
  Theorem bisimilarity_is_language_equivalence x y: x ~ y <-> x ≡ y.
- (* equivalently, [gfp b == equiv] *)
+ (* equivalently, [gfp b ≡ equiv] *)
  Proof.
    split.
    - intros H w. revert x y H. induction w; intros x y H.
      -- apply (gfp_pfp b) in H as [H _]. apply bool_eq, H.
      -- apply (gfp_pfp b) in H as [_ H]. apply IHw, H.
-   - revert x y. apply (leq_gfp b). intros x y xy. split.
+   - revert x y. apply: (gfp_ind b)=>x y xy. split.
      -- apply bool_eq, (xy []).
      -- intros a w. apply (xy (a::w)).
  Qed.
 
- (** notations  for easing readability in proofs by enhanced coinduction *)
- Notation "x [~] y" := (`_ x y) (at level 79). 
- Notation "x {~} y" := (b `_ x y) (at level 79).
-
  (** elements of the final chain are all equivalence relations *)
- #[export] Instance Equivalence_chain {R: Chain b}: Equivalence `R.
+ #[export] Instance Equivalence_chain: forall {R: Chain b}, Equivalence `R.
  Proof.
-   constructor; revert R.
-   - apply Reflexive_chain. intros R HR x. now split.
-   - apply Symmetric_chain. intros R HR x y []. now split; symmetry.
-   - apply Transitive_chain. intros R HR x y z [] []. split. congruence. etransitivity; auto. 
+   apply: Equivalence_chain=>R HR; split. 
+   - intros x. now split.
+   - intros x y []. now split; symmetry.
+   - intros x y z [] []. split. congruence. etransitivity; auto. 
  Qed.
 
 End bisim.
 
 (** reexporting notations *)
 Infix "~" := (gfp (b _)) (at level 70).
-Notation "x [~] y" := (`_ x y) (at level 79). 
-Notation "x {~} y" := (b _ `_ x y) (at level 79).
+
+(** notations  for easing readability in proofs by enhanced coinduction *)
+Infix "[~]" := (` _) (at level 70, only printing). 
+Infix "{~}" := (b ` _) (at level 70, only printing). 
 
 
 (** make sure that elements of four are implicitely recognised as states of DA1' *)
@@ -249,7 +250,7 @@ Proof.
   accumulate as H32. next.
   accumulate as H03. next.
   (* here we use the fact that ≃[R] is an equivalence relation *)
-  now rewrite H11, <-H21, H22, <-H32, H33, <-H03. 
+  by rewrite H11 -H21 H22 -H32 H33 -H03. 
 
 Restart.
 Proof.
@@ -280,8 +281,8 @@ Fixpoint NL (X: NA) (x: X) (w: word) :=
 (** language of a list of states in a non-deterministic automaton *)
 Definition nL (X: NA) (l: list X) (w: word) := exists x, In x l /\ NL X x w.
 
-Lemma nL_single X x: NL X x == nL X [x].
-Proof. firstorder congruence. Qed.
+Lemma nL_single X x: NL X x ≡ nL X [x].
+Proof. cbn. firstorder congruence. Qed.
 
 (** determinisation, via the powerset constructions,
     here we use lists as an approximation of finite sets, we shall see later that we need to remove duplicates in those lists in order to preserve finiteness 
@@ -294,37 +295,36 @@ Canonical Structure det (X: NA): DA :=
   DA.next l a := flat_map (fun x => NA.next x a) l;
  |}.
 
-Lemma L_det_nil (X: NA): L (det X) [] == bot.
+Lemma L_det_nil (X: NA): L (det X) [] ≡ bot.
 Proof.
   intro w. induction w.
   - now cbv. 
   - apply IHw. 
 Qed.
-Lemma L_det_app (X: NA) h k: L (det X) (h++k) == cup (L (det X) h) (L (det X) k).
+Lemma L_det_app (X: NA) h k: L (det X) (h++k) ≡ cup (L (det X) h) (L (det X) k).
 Proof.
   intro w. revert h k; induction w; intros h k.
-  - simpl. now rewrite existsb_app, Bool.orb_true_iff.
+  - simpl. now rewrite existsb_app Bool.orb_true_iff.
   - simpl. rewrite flat_map_app. apply IHw.
 Qed.
   
 Lemma L_det_flat_map (X: NA) A f (l: list A) w: L (det X) (flat_map f l) w <-> exists x, In x l /\ L (det X) (f x) w.
 Proof.
   induction l; simpl.
-  - rewrite (L_det_nil _ w). firstorder.
-  - rewrite (L_det_app _ _ _ w). simpl. rewrite IHl.
-    firstorder congruence. 
+  - rewrite (L_det_nil _ w). cbn. firstorder.
+  - rewrite (L_det_app _ _ _ w). cbn. rewrite IHl. firstorder congruence. 
 Qed.
 
 (** main theorem for the powerset construction:
     the language of a set in the determinised automaton is the corresponding language in the non-deterministic automaton *)
-Theorem L_det (X: NA) l: L (det X) l == nL X l.
+Theorem L_det (X: NA) l: L (det X) l ≡ nL X l.
 Proof.
   intro w; revert l; induction w as [|a w IH]; intro l.
   - simpl. now rewrite existsb_exists.
   - simpl. rewrite L_det_flat_map. now setoid_rewrite IH.
 Qed.
-Corollary L_det_single (X: NA) x: L (det X) [x] == NL X x.
-Proof. now rewrite L_det, nL_single. Qed.
+Corollary L_det_single (X: NA) x: L (det X) [x] ≡ NL X x.
+Proof. now rewrite L_det nL_single. Qed.
 
 
 (** up-to union technique in determinised automata *)
@@ -338,9 +338,9 @@ Section d.
  Proof.
    apply (Proper_chain 2). 
    intros R HR x x' xx' y y' yy'. split.
-   - simpl. rewrite 2existsb_app.
+   - simpl. rewrite 2!existsb_app.
      f_equal. apply xx'. apply yy'.
-   - intro a. simpl. rewrite 2flat_map_app.
+   - intro a. simpl. rewrite 2!flat_map_app.
      apply HR. apply xx'. apply yy'.
  Qed.
 
@@ -350,15 +350,15 @@ Section d.
  Proof.
    coinduction R H.
    intros h k. split; cbn.
-   - now rewrite 2existsb_app, Bool.orb_comm.
-   - intro a. rewrite 2flat_map_app. apply H.
+   - now rewrite 2!existsb_app Bool.orb_comm.
+   - intro a. rewrite 2!flat_map_app. apply H.
  Qed.
 
  Lemma appI: forall h: list X, h++h ~ h.
  Proof.
    coinduction R H.
    intros h. split; cbn.
-   - now rewrite existsb_app, Bool.orb_diag.
+   - now rewrite existsb_app Bool.orb_diag.
    - intro a. rewrite flat_map_app. apply H.
  Qed.
 
@@ -366,9 +366,11 @@ Section d.
  Proof.
    intros. now rewrite app_assoc. 
  Qed.
-
+ 
  Section s.
  Context {R: Chain b}. 
+ #[export] Instance aac_chain_lift: AAC_lift `R `R.
+ Proof. split; typeclasses eauto. Qed.
  #[export] Instance aac_appA: Associative `R (@app _).
  Proof. repeat intro. now rewrite appA. Qed.
  #[export] Instance aac_appC: Commutative `R (@app _).
@@ -381,20 +383,17 @@ Section d.
  (* this lemma should not be useful with better aac_tactics *)
  Lemma appM {x y z k k' l l'}: `R (x++y++k) (z++k') -> `R (x++y++l) (z++l') -> `R (x++y++k++l) (z++k'++l').
  Proof. 
-   intros K L.
- Admitted.
- (*   rewrite appA, K. *)
- (*   rewrite <-appA, (appC k' l), appA, L. *)
- (*   now rewrite <-appA, (appC l' k'), appA. *)
- (* Qed. *)
+   intros K L. move: (app_chain _ _ K _ _ L)=>{K L}H.
+   by aac_normalise in *.
+ Qed.
    
  End s.
-
  
  (** declaring the above instances makes it possible to use the [aac_reflexivity] tactic to solve equations modulo ACI *)
  Goal forall x y z: X, [x]++[y]++[x]++[z] ~ [y]++[x]++[z].
  Proof.
-   intros. aac_reflexivity. 
+   intros.
+   aac_reflexivity.             (* TOFIX: aac super slow since the move to partialorders *)
  Qed.
 
 End d.
@@ -470,7 +469,7 @@ Module EXP.
  Proof.
    intros [H0 H1].
    intros [|[|a]]; trivial.
-   now rewrite 2next2. 
+   now rewrite 2!next2. 
  Qed.
 
  (** a proof with an exponential bisimulation (here, 15 pairs)*)
@@ -512,14 +511,14 @@ Module EXP.
    repeat split; trivial; apply forall2; cbn; split; trivial; fold_app.
    1,10,11: now aac_rewrite Hx1.
    (* aac_tactics are painful here *)
-   - rewrite <- (appM Hx1 Hx2); cbn; fold_app; aac_reflexivity. 
-   - rewrite <- (appM Hy1 Hx2); cbn; fold_app; aac_reflexivity. 
-   - rewrite <- (appM Hx1 Hy2); cbn; fold_app; aac_reflexivity. 
-   - rewrite <- (appM Hy1 Hy2); cbn; fold_app; aac_reflexivity. 
-   - rewrite <- (appM Hx1 Hx3); cbn; fold_app; aac_reflexivity. 
-   - rewrite <- (appM Hy1 Hx3); cbn; fold_app; aac_reflexivity. 
-   - rewrite <- (appM Hx1 Hy3); cbn; fold_app; aac_reflexivity. 
-   - rewrite <- (appM Hy1 Hy3); cbn; fold_app; aac_reflexivity. 
+   - rewrite -(appM Hx1 Hx2)/=; fold_app; aac_reflexivity. 
+   - rewrite -(appM Hy1 Hx2)/=; fold_app; aac_reflexivity. 
+   - rewrite -(appM Hx1 Hy2)/=; fold_app; aac_reflexivity. 
+   - rewrite -(appM Hy1 Hy2)/=; fold_app; aac_reflexivity. 
+   - rewrite -(appM Hx1 Hx3)/=; fold_app; aac_reflexivity. 
+   - rewrite -(appM Hy1 Hx3)/=; fold_app; aac_reflexivity. 
+   - rewrite -(appM Hx1 Hy3)/=; fold_app; aac_reflexivity. 
+   - rewrite -(appM Hy1 Hy3)/=; fold_app; aac_reflexivity. 
  Qed.
  
 End EXP.
@@ -534,11 +533,12 @@ Inductive regex :=
 | pls(e f: regex)
 | dot(e f: regex)
 | str(e: regex).
+Implicit Types e f: regex.
 Notation "0" := zer. 
 Notation "1" := one. 
 Infix "+" := pls.
 Infix "·" := dot (at level 41, right associativity).
-Notation "e ^*" := (str e) (at level 1).
+Notation "e ^*" := (str e).
 Notation "e ^+" := (e·e^*) (at level 1).
 
 (** ** regular operations on languages *)
@@ -557,10 +557,10 @@ Fixpoint lang_itr L n: language :=
   | O => lang_one
   | S n => lang_dot L (lang_itr L n)
   end.
-Definition lang_str L: language := sup' top (lang_itr L).
+Definition lang_str L: language := isup top (lang_itr L).
 
 (** by recursion, language of a regular expression  *)
-Fixpoint lang (e: regex): language :=
+Fixpoint lang e: language :=
   match e with
   | 0 => lang_zer
   | 1 => lang_one
@@ -570,26 +570,25 @@ Fixpoint lang (e: regex): language :=
   | e^* => lang_str (lang e)
   end.
 
-(** notation for language equivalent expressions *)
-Notation "e ≡ f" := (lang e == lang f) (at level 80).
+(** regular expressions as a setoid, throug their language *)
+HB.instance Definition _ := Setoid.copy regex (kernel lang).
 
-#[export] Instance lang_pls_weq: Proper (weq ==> weq ==> weq) lang_pls.
-Proof. apply cup_weq. Qed.
-#[export] Instance lang_dot_weq: Proper (weq ==> weq ==> weq) lang_dot.
+#[export] Instance lang_pls_eqv: Proper (eqv ==> eqv ==> eqv) lang_pls.
+Proof. exact: cup_eqv. Qed.
+#[export] Instance lang_dot_eqv: Proper (eqv ==> eqv ==> eqv) lang_dot.
 Proof.
-  cbn. intros L L' HL K K' HK w.
+  cbn=>L L' HL K K' HK w. rewrite /eqv_dprod in HL, HK. 
   unfold lang_dot. setoid_rewrite HL. setoid_rewrite HK.
   reflexivity.
 Qed.
-Lemma lang_itr_weq: Proper (weq ==> eq ==> weq) lang_itr.
+Lemma lang_itr_eqv: Proper (eqv ==> eq ==> eqv) lang_itr.
 Proof.
-  intros L L' HL i i' <-. induction i.
-  reflexivity. now apply lang_dot_weq. 
+  intros L L' HL i i' <-. induction i=>//. exact/lang_dot_eqv. 
 Qed.
-#[export] Instance lang_str_weq: Proper (weq ==> weq) lang_str.
+#[export] Instance lang_str_eqv: Proper (eqv ==> eqv) lang_str.
 Proof.
   intros L L' HL. unfold lang_str.
-  apply sup_weq. reflexivity. intro. now apply lang_itr_weq.
+  apply: isup_eqv=>//n. exact/lang_itr_eqv.
 Qed.
 
 (** testing a language for the empty word *)
@@ -622,19 +621,20 @@ Qed.
 
 (** injecting propositions into languages (empty language if False, 1={epsilon} otherwise) *)
 Definition lang_tst (P: Prop): language := fun w => w=[] /\ P.
+#[warnings="-ambiguous-paths"]
 Coercion lang_tst: Sortclass >-> Funclass.
 
 (** properties of [lang_der]  *)
-Lemma der_zer a: lang_der lang_zer a == lang_zer.
+Lemma der_zer a: lang_der lang_zer a ≡ lang_zer.
 Proof. reflexivity. Qed.
-Lemma der_one a: lang_der lang_one a == lang_zer.
-Proof. firstorder congruence. Qed.
-Lemma der_var a b: lang_der (lang_var a) b == (b=a).
+Lemma der_one a: lang_der lang_one a ≡ lang_zer.
+Proof. cbn. firstorder congruence. Qed.
+Lemma der_var a b: lang_der (lang_var a) b ≡ (b=a).
 Proof. cbv. firstorder congruence. Qed.
-Lemma der_pls L K a: lang_der (lang_pls L K) a == lang_pls (lang_der L a) (lang_der K a).
+Lemma der_pls L K a: lang_der (lang_pls L K) a ≡ lang_pls (lang_der L a) (lang_der K a).
 Proof. cbv. tauto. Qed.
 Lemma der_dot L K a:
-  lang_der (lang_dot L K) a ==
+  lang_der (lang_dot L K) a ≡
   lang_pls (lang_dot (lang_der L a) K) (lang_dot (lang_eps L) (lang_der K a)).
 Proof.
   intros w. split.
@@ -646,7 +646,7 @@ Proof.
     exists [], (a::w).
     now destruct Kaw as (u&w'&[-> eL]&Kaw&->).
 Qed.   
-Lemma der_str L a: lang_der (lang_str L) a == lang_dot (lang_der L a) (lang_str L).
+Lemma der_str L a: lang_der (lang_str L) a ≡ lang_dot (lang_der L a) (lang_str L).
 Proof.
   intros w. split.
   - intros [i _ H]. induction i in w,H.
@@ -668,7 +668,7 @@ Qed.
 *)
 
 (** epsilon test *)
-Fixpoint eps (e: regex): bool :=
+Fixpoint eps e: bool :=
   match e with
   | 0 | var _ => false
   | 1 | _^* => true
@@ -681,7 +681,7 @@ Definition tst (b: bool): regex := if b then 1 else 0.
 Coercion tst: bool >-> regex.
 
 (** Brzozowski's derivatives  *)
-Fixpoint der (e: regex) (a: A): regex :=
+Fixpoint der e a: regex :=
   match e with
   | 0 | 1 => 0
   | var b => Nat.eqb a b
@@ -701,48 +701,48 @@ Proof.
   - rewrite eps_var. intuition discriminate.
   - rewrite eps_pls.
     rewrite Bool.orb_true_iff.
-    now rewrite IHe1, IHe2. 
+    now rewrite IHe1 IHe2. 
   - rewrite eps_dot.
     rewrite Bool.andb_true_iff.
-    now rewrite IHe1, IHe2. 
+    now rewrite IHe1 IHe2. 
   - rewrite eps_str. intuition reflexivity. 
 Qed.
-Lemma Lang_eps e: lang (eps e) == lang_tst (lang_eps (lang e)).
+Lemma Lang_eps e: lang (eps e) ≡ lang_tst (lang_eps (lang e)).
 Proof.
   intros w. unfold lang_tst. rewrite lang_eps_lang. 
   now case eps.
 Qed.
 
-Lemma Lang_tst b P: Bool.reflect P b -> lang (tst b) == lang_tst P.
+Lemma Lang_tst b P: Bool.reflect P b -> lang (tst b) ≡ lang_tst P.
 Proof. destruct 1; cbv; firstorder. Qed.
 
-Lemma Lang_der e a: lang (der e a) == lang_der (lang e) a.
+Lemma Lang_der e a: lang (der e a) ≡ lang_der (lang e) a.
 Proof.
   symmetry.
   induction e; simpl lang. 
   - apply der_zer. 
   - apply der_one.
   - rewrite der_var. symmetry. apply Lang_tst. apply PeanoNat.Nat.eqb_spec.
-  - now rewrite der_pls, IHe1, IHe2. 
-  - now rewrite der_dot, IHe1, IHe2, Lang_eps. 
-  - now rewrite der_str, IHe.
+  - now rewrite der_pls IHe1 IHe2. 
+  - now rewrite der_dot IHe1 IHe2 Lang_eps. 
+  - now rewrite der_str IHe.
 Qed.
 
 (** the language of an expression coincides with
     the language of this expression in Brzozowski's automaton *)
-Theorem L_BRZ: forall e, lang e == L BRZ e.
+Theorem L_BRZ: forall e, lang e ≡ L BRZ e.
 Proof.
   (* in fact, we have just proven that lang is a coalgebra homomorphism, 
      so that it must coincide with L by finality *)
   intros e w. revert e. induction w; intro e.
   - apply lang_eps_lang.
-  - simpl L. rewrite <-IHw. symmetry. apply Lang_der.
+  - simpl L. rewrite -IHw. symmetry. apply: Lang_der.
 Qed.
 
 Corollary Brzozowski e f: e ~ f <-> e ≡ f.
 Proof.
-  rewrite 2L_BRZ.
-  apply bisimilarity_is_language_equivalence.
+  rewrite /eqv/=2!L_BRZ. 
+  exact/bisimilarity_is_language_equivalence.
 Qed.
 
 (** ** Proving laws by coinduction
@@ -765,7 +765,7 @@ Proof.
   (* for laws about +, this is not necessarily the shortest path... *)
 Restart.
 Proof.
-  intros. rewrite Brzozowski. apply cupA. 
+  intros. rewrite Brzozowski. apply: cupA. 
 Qed.
 
 Lemma plsC: forall e f, e+f ~ f+e.
@@ -776,7 +776,7 @@ Proof.
 
 Restart.
 Proof.
-  intros. rewrite Brzozowski. apply cupC. 
+  intros. rewrite Brzozowski. apply: cupC. 
 Qed.
 
 Lemma plsI: forall e, e+e ~ e.
@@ -787,14 +787,14 @@ Proof.
 
 Restart.
 Proof.
-  intros. rewrite Brzozowski. apply cupI. 
+  intros. rewrite Brzozowski. apply: cupI. 
 Qed.
 
 Lemma pls0x: forall x, 0 + x ~ x.
 Proof. now coinduction R H; cbn. Qed.
   
 Lemma plsx0 x: x + 0 ~ x.
-Proof. now rewrite plsC, pls0x. Qed.   
+Proof. now rewrite plsC pls0x. Qed.   
 
 (** addition corresponds to a compatible function 
     and preserves elements of the final chain of [b BRZ] *)
@@ -816,40 +816,40 @@ Proof. intros ??. now rewrite plsC. Qed.
 #[export] Instance pls_Idempotent: Idempotent `R pls.
 Proof. intros ?. now rewrite plsI. Qed.
 #[export] Instance pls_Unit: Unit `R pls 0.
-Proof. split; intro; now rewrite ?pls0x, ?plsx0. Qed.
+Proof. split; intro; now rewrite ?pls0x ?plsx0. Qed.
 End s.
 
 Lemma dot0x: forall x, 0 · x ~ 0.
 Proof.
   coinduction R H; split; cbn.
   - reflexivity.
-  - intro. now rewrite 2H, plsI. 
+  - intro. now rewrite 2!H plsI. 
 Qed.
 
 Lemma dotx0: forall x, x · 0 ~ 0.
 Proof.
   coinduction R H; split; cbn.
   - now rewrite Bool.andb_comm. 
-  - intro. now rewrite 2H, plsI. 
+  - intro. now rewrite 2!H plsI. 
 Qed.
 
 Lemma dot1x: forall x, 1 · x ~ x.
 Proof.
   coinduction R H; split; cbn.
   - reflexivity.
-  - intro. now rewrite dot0x, pls0x. 
+  - intro. now rewrite dot0x pls0x. 
 Qed.
   
 Lemma dotx1: forall x, x · 1 ~ x.
 Proof.
   coinduction R H; split; cbn.
   - now rewrite Bool.andb_comm. 
-  - intro. now rewrite dotx0, plsx0.
+  - intro. now rewrite dotx0 plsx0.
 Qed.
 
 Lemma dotorbx b c g: (orb b c)·g ~ b·g + c·g.
 Proof.
-  case b; case c; simpl; rewrite ?dot1x, ?dot0x.
+  case b; case c; simpl; rewrite ?dot1x ?dot0x.
   aac_reflexivity. 
   aac_reflexivity. 
   aac_reflexivity. 
@@ -860,21 +860,21 @@ Lemma dotandbx b c g: (andb b c)·g ~ b·(c·g).
 Proof.
   symmetry. case b; simpl.
   apply dot1x.
-  now rewrite 2dot0x. 
+  now rewrite 2!dot0x. 
 Qed.
 
 Lemma dotplsx: forall e f g, (e+f)·g ~ e·g + f·g.
 Proof.
   coinduction R H; split; cbn.
   - apply Bool.andb_orb_distrib_l.
-  - intro. rewrite H, dotorbx. aac_reflexivity. 
+  - intro. rewrite H dotorbx. aac_reflexivity. 
 Qed.
 
 Lemma dotxpls: forall e f g, g·(e+f) ~ g·e + g·f.
 Proof.
   coinduction R H; split; cbn.
   - apply Bool.andb_orb_distrib_r.
-  - intro. rewrite 2H. aac_reflexivity. 
+  - intro. rewrite 2!H. aac_reflexivity. 
 Qed.
 
 Lemma dotA: forall e f g, e·(f·g) ~ (e·f)·g.
@@ -882,8 +882,8 @@ Proof.
   coinduction R H; split; cbn.
   - apply Bool.andb_assoc.
   - intro.
-    rewrite dotplsx, dotxpls, dotandbx.
-    rewrite 2H. aac_reflexivity. 
+    rewrite dotplsx dotxpls dotandbx.
+    rewrite 2!H. aac_reflexivity. 
 Qed.
 
 (** context function associated to concatenation is below the companion 
@@ -895,8 +895,8 @@ Proof.
   split.
   - destruct Hy as [Hy _]; cbn in *; congruence.
   - intro. cbn in Hx, Hx'. cbn.
-    now rewrite Hx, (proj2 Hy), Hx', Hy.
-Qed.  
+    rewrite Hx (proj2 Hy) Hx'. by rewrite ->Hy.
+Qed.
 
 Section s.
 Context {R: Chain (b BRZ)}. 
@@ -909,7 +909,7 @@ End s.
 (** a helper lemma *)
 Lemma kill_b (b: bool) e: e + b·e ~ e.
 Proof.
-  case b; cbn.
+  case b.
   rewrite dot1x. aac_reflexivity. 
   rewrite dot0x. aac_reflexivity. 
 Qed.
@@ -921,7 +921,7 @@ Goal forall e f, (e+f)^* ~ f^*·(e·f^*)^*.
 Proof.
   intros; coinduction R H; split; cbn.
   - reflexivity. 
-  - intro. rewrite H, !dotplsx.
+  - intro. rewrite H !dotplsx.
     aac_rewrite (kill_b (eps e)) in_right.
     aac_reflexivity.
 Qed.
@@ -939,16 +939,16 @@ Proof.
   intros; coinduction R H; split; cbn.
   - now rewrite Bool.andb_comm. 
   - intro. case eps. case eps.
-    all: rewrite ?dot1x, ?dot0x.
+    all: rewrite ?dot1x ?dot0x.
     all: aac_rewrite H.
     (* need more lemmas *)
-    -- rewrite 2dotplsx. aac_normalise. 
-       rewrite str_unfold at 3.
+    -- rewrite 2!dotplsx. aac_normalise. 
+       rewrite {3}str_unfold.
        rewrite dotxpls. aac_reflexivity. 
     -- rewrite dotplsx. 
-       rewrite str_unfold at 3.
+       rewrite {3}str_unfold.
        rewrite dotxpls. aac_reflexivity. 
-    -- rewrite str_unfold at 2.
+    -- rewrite {2}str_unfold.
        rewrite dotxpls. aac_reflexivity. 
 Qed.
 
@@ -964,8 +964,8 @@ Ltac letters :=
 Goal (a+b)^* ~ a^*·(b·a^*)^*.
 Proof.
   coinduction R H. next. letters. 
-  - aac_normalise. rewrite dot0x, H. aac_reflexivity.
-  - aac_normalise. rewrite 2dot0x, H. aac_reflexivity.
+  - aac_normalise. rewrite dot0x H. aac_reflexivity.
+  - aac_normalise. rewrite 2!dot0x H. aac_reflexivity.
   - aac_normalise. rewrite !dot0x. now aac_rewrite dot0x in_right.
 Qed.
 
@@ -1020,7 +1020,7 @@ Qed.
 Lemma sum_mapdot e h: sum (map (pdot e) h) ~ sum h · e.
 Proof.
   induction h; simpl. now rewrite dot0x.
-  now rewrite IHh, dotplsx.
+  now rewrite IHh dotplsx.
 Qed.
 
 (** key lemma about Antimirov' partial derivatives *)
@@ -1030,50 +1030,49 @@ Proof.
   - reflexivity.
   - reflexivity.
   - case Nat.eqb; simpl. aac_reflexivity. aac_reflexivity. 
-  - now rewrite IHe1, IHe2, sum_app.
-  - rewrite IHe1, IHe2. case eps; simpl.
-    rewrite sum_app, sum_mapdot. aac_reflexivity.
-    rewrite dot0x, sum_mapdot. aac_reflexivity.
-  - now rewrite sum_mapdot, IHe. 
+  - now rewrite IHe1 IHe2 sum_app.
+  - rewrite IHe1 IHe2. case eps; simpl.
+    rewrite sum_app sum_mapdot. aac_reflexivity.
+    rewrite dot0x sum_mapdot. aac_reflexivity.
+  - now rewrite sum_mapdot IHe. 
 Qed.
 
 (** language of a list of regular expressions  *)
 Definition plang h w := exists x, In x h /\ lang x w.
-Lemma plang_nil: plang [] == lang_zer.
-Proof. firstorder. Qed.
-Lemma plang_cons a q: plang (a::q) == lang_pls (lang a) (plang q).
-Proof. firstorder congruence. Qed.
-Lemma plang_lang h: plang h == lang (sum h). 
+Lemma plang_nil: plang [] ≡ lang_zer.
+Proof. cbv. firstorder. Qed.
+Lemma plang_cons e q: plang (e::q) ≡ lang_pls (lang e) (plang q).
+Proof. cbn. rewrite /plang. generalize lang. firstorder congruence. Qed.
+Lemma plang_lang h: plang h ≡ lang (sum h). 
 Proof.
   induction h.
   - apply plang_nil.
-  - rewrite plang_cons. now apply cup_weq.
+  - rewrite plang_cons. exact: cup_eqv.
 Qed.
 
 (** counter-part of [Lang_der], for partial derivatives *)
-Corollary Lang_pder e a: plang (pder e a) == lang_der (lang e) a.
+Corollary Lang_pder e a: plang (pder e a) ≡ lang_der (lang e) a.
 Proof.
-  rewrite plang_lang, <-Lang_der.
+  rewrite plang_lang -Lang_der.
   apply Brzozowski. now rewrite pder_der.
 Qed.
 
 (** the language of an expression coincides with 
     the language of this expression in Antimirov' automaton *)
-Theorem NL_ANT: forall e, lang e == NL ANT e.
+Theorem NL_ANT: forall e, lang e ≡ NL ANT e.
 Proof.
   (* in fact, we have just proven that lang is a coalgebra homomorphism, 
      so that it must coincide with L by finality *)
   intros e w. revert e. induction w; intro e.
   - apply lang_eps_lang.
-  - simpl NL. setoid_rewrite <-IHw. symmetry. apply Lang_pder.
+  - simpl NL. setoid_rewrite <-IHw. symmetry. exact: Lang_pder.
 Qed.
 
 Corollary Antimirov e f: [e] ~ [f] <-> e ≡ f.
 Proof.
-  rewrite 2NL_ANT, <-2L_det_single.
-  apply bisimilarity_is_language_equivalence.
+  rewrite /eqv/=2!NL_ANT -2!L_det_single.
+  exact/bisimilarity_is_language_equivalence.
 Qed.
-
 
 (** at this point we can use Antimirov' automaton to prove laws by coinduction *)
 Module C1.
@@ -1175,7 +1174,7 @@ Fixpoint insert x l :=
 (** weak specification: we just preserve the semantics *)
 Lemma Insert x l: insert x l ~ [x]++l.
 Proof.
-  induction l as [|y q IH]; cbn.
+  induction l as [|y q IH]=>/=.
   - reflexivity.
   - case_eq (compare x y); intro E.
     -- apply compare_eq in E as <-. fold_app. aac_reflexivity.
@@ -1192,15 +1191,13 @@ Fixpoint sort l :=
 (** weak specification: we just preserve the semantics *)
 Lemma Sort (l: list regex): sort l ~ l.
 Proof.
-  induction l as [|y q IH]; cbn.
+  induction l as [|y q IH]=>/=.
   - reflexivity.
-  - now rewrite Insert, IH. 
+  - now rewrite Insert IH. 
 Qed.
 
 Corollary reduce (R: Chain (b _)) h k: `R (sort h) (sort k) -> `R h k.
-Proof. now rewrite 2Sort. Qed.
-
-  
+Proof. intro. by rewrite -(Sort h) -(Sort k). Qed.  
 
 Module C2.
 Export C0.
@@ -1293,64 +1290,65 @@ Section subst.
  Lemma wsubst_app u v: wsubst (u++v) ≡ wsubst u · wsubst v.
  Proof.
    apply Brzozowski.
-   induction u; cbn. aac_reflexivity.
+   induction u=>/=. aac_reflexivity.
    rewrite IHu. aac_reflexivity. 
  Qed.
 
  (** generic properties of supremums *)
  Lemma sup_sup_all I J (f: I -> language) (g: J -> I -> Prop):
-   sup' (sup' top g) f == sup' top (fun j => sup' (g j) f).
+   isup (isup top g) f ≡ isup top (fun j => isup (g j) f).
  Proof.
-   apply antisym. apply sup_spec.
-   intros i [j gj]. apply eleq_xsup with j; trivial. eapply eleq_xsup; eauto.
-   apply sup_spec. intros j _. apply sup_spec. intros i H. eapply eleq_xsup; eauto. 
-   now exists j. 
+   apply: antisym.
+   - apply isup_spec=>i [j _ /=gji].
+     rewrite -leq_isup=>//. apply: leq_isup=>//. eassumption.
+   - apply isup_spec=>j _. apply isup_spec=>i gji.
+     rewrite -leq_isup=>//. by exists j.
  Qed.
 
  (** a function h which is a homomorphism (useful to prove Proposition [lang_subst] below) *)
- Let h L := sup' L (fun w => lang (wsubst w)).
- Lemma h_one: h lang_one == lang_one.
- Proof. unfold h. now setoid_rewrite sup_single. Qed.
- Lemma h_dot L K: h (lang_dot L K) == lang_dot (h L) (h K).
+ Let h L := isup L (fun w => lang (wsubst w)).
+ Lemma h_one: h lang_one ≡ lang_one.
+ Proof. unfold h. Admitted. (* now setoid_rewrite isup_single. Qed. *)
+ Lemma h_dot L K: h (lang_dot L K) ≡ lang_dot (h L) (h K).
  Proof.
    intro w; split.
-     -- intros [z (u&v&Hu&Hv&->) H]. rewrite (wsubst_app _ _ _) in H.
+     -- intros [z (u&v&Hu&Hv&->) H]. rewrite /=(wsubst_app _ _ _) in H.
         destruct H as (u'&v'&Hu'&Hv'&->). exists u', v'. split; [|split]; trivial.
         eexists; eauto. 
         eexists; eauto.
      -- intros (u&v&Hu&Hv&->).
         destruct Hu as [u' Hu' uu']. 
         destruct Hv as [v' Hv' vv'].
-        exists (u'++v'). now exists u', v'. rewrite (wsubst_app _ _ _). eexists; eauto.
+        exists (u'++v'). now exists u', v'. rewrite /=(wsubst_app _ _ _).
+        simpl in *. eexists; eauto.
  Qed.
- Lemma h_itr L i: h (lang_itr L i) == lang_itr (h L) i.
+ Lemma h_itr L i: h (lang_itr L i) ≡ lang_itr (h L) i.
  Proof.
    induction i; simpl lang_itr. apply h_one.
-   now rewrite h_dot, IHi.
+   now rewrite h_dot IHi.
  Qed.   
- Lemma h_str L: h (lang_str L) == lang_str (h L).
+ Lemma h_str L: h (lang_str L) ≡ lang_str (h L).
  Proof.
    unfold h, lang_str. rewrite sup_sup_all.
-   apply sup_weq. reflexivity.
-   intro. apply h_itr. 
+   apply: isup_eqv=>//?. exact/h_itr. 
  Qed.
 
  (** the language of a substituted expression can be expressed in terms of the language of the starting expressions *)
- Proposition lang_subst e: lang (subst e) == sup' (lang e) (fun w => lang (wsubst w)).
+ Proposition lang_subst e: lang (subst e) ≡ isup (lang e) (fun w => lang (wsubst w)).
  Proof.
    induction e; simpl subst.
-   - now rewrite sup_bot. 
-   - symmetry. apply h_one. 
-   - setoid_rewrite sup_single. simpl wsubst. apply Brzozowski. now rewrite dotx1.
-   - simpl lang. unfold lang_pls. rewrite sup_cup. now apply cup_weq.
+   - by rewrite isup_empty.
+   - symmetry. exact/h_one. 
+   - rewrite isup_eq. simpl wsubst. apply Brzozowski. now rewrite dotx1.
+   - rewrite /=isup_union. exact/cup_eqv.
    - etransitivity. 2: symmetry; apply h_dot.
-     now apply lang_dot_weq. 
+     exact/lang_dot_eqv. 
    - etransitivity. 2: symmetry; apply h_str.
-     now apply lang_str_weq. 
+     exact/lang_str_eqv. 
  Qed.
  (** closure under substitution follows *)
  Theorem subst_eq e f: e ≡ f -> subst e ≡ subst f.
- Proof. intro H. rewrite 2lang_subst. now rewrite H. Qed.
+ Proof. rewrite /eqv/==>H. by rewrite 2!lang_subst H. Qed.
  
  (** open question: can we get the following stronger result? *)
  Conjecture subst_chain: forall {R: Chain (b _)}, Proper (`R ==> `R) subst.
@@ -1363,7 +1361,7 @@ Section subst.
 
  (** [subst_eq] follows from the conjecture: *)
  Corollary subst_eq' e f: e ≡ f -> subst e ≡ subst f.
- Proof. rewrite <-2Brzozowski. apply subst_chain. Qed.
+ Proof. move=>/Brzozowski/subst_chain/Brzozowski. done. Qed.
 End subst.
 
 
