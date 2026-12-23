@@ -3,6 +3,9 @@
 -arg -w -arg -rewrite-rw
 -arg -w -arg -notation-incompatible-prefix
 
+# -R ../partial-orders/theories/ PartialOrders
+# -R ../coinduction/theories/ Coinduction
+--rocq-package rocq-coinduction-examples
 -R . CoinductionExamples
 
 divergence.v

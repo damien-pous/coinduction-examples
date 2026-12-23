@@ -97,16 +97,17 @@ Module CCS(Export M: N).
  Next Obligation. cbv. firstorder. Qed.
  
  (** the symmetrised version, defining (strong) bisimulations and bisimilarity *)
- (* TMP: [cap] is defined in a convoluted way in PartialOrders, which makes it inefficient
+ (* TMP: [cap] on monotone functions is defined in a convoluted way in PartialOrders,
+    which produces hanging Qed at a few places
     for now we refrain from using it, and we define b explicitly*)
- (* Definition b := symmetrise converse s. *)
+ Definition b_unused := symmetrise converse s.
  Program Definition b: mon (S -> S -> Prop) :=
    mfun R => fun p q =>
               (forall l p', trans l p p' -> exists2 q', trans l q q' & R p' q')
               /\ (forall l q', trans l q q' -> exists2 p', trans l p p' & R p' q').
  Next Obligation. cbv. firstorder. Qed.
  Instance bs: Symmetrical converse b s.
- Proof. done. Qed.              (* this Qed takes loong because of the complex definition of cap *)
+ Proof. done. Qed.
  
  Notation "p ~ q" := (gfp b p%ccs q%ccs) (at level 70).
  (** notations  for easing readability in proofs by enhanced coinduction *)
@@ -125,17 +126,17 @@ Module CCS(Export M: N).
    (** we finally analyse the transitions *)
    intros p q l p' pp'. inverse_trans; eauto with ccs.
  Qed.
-
+ 
  Lemma parA: forall p q r, p ∥ (q ∥ r) ~ (p ∥ q) ∥ r.
  Proof.
-   coinduction R H.
-   intros p q r; split; intros l p' pp'; cbn; inverse_trans; eauto with ccs.
+   coinduction R H=>p q r.
+   (* cbn. sorry. Qed. *) (* FIX: here, with [b := symmetrise s], Qed hangs *)
+   split=>l p' pp'; inverse_trans; eauto with ccs.
  Qed.
  
  Lemma par0p: forall p, 0 ∥ p ~ p.
  Proof.
-   coinduction R H.
-   intros p; split; intros l p' pp'; cbn; inverse_trans; eauto with ccs.
+   coinduction R H=>p; split=>l p' pp'; inverse_trans; eauto with ccs.
  Qed.
 
  (** we prove more laws below, but first we need to establish the validity of up-to congruence, i.e., with the companion, that for all R, [t R] is a congruence w.r.t. CCS operators.
@@ -170,19 +171,22 @@ Module CCS(Export M: N).
  #[export] Instance new_chain {a}: forall {R: Chain b}, Proper (`R ==> `R) (new a).
  Proof.
    apply (Proper_symchain 1).
-   intros R HR p q Hpq l p' pp'.
-   inverse_trans. destruct (proj1 Hpq _ _ H2) as [???].
-   eexists. eauto with ccs. now apply HR. 
+   move=>R HR p q Hpq l p' pp'. 
+   inverse_trans.
+   (* FIX the /= below is required for [Qed] not to hang, when using [b := symmetrise s] *)
+   move:Hpq=>/=[/(_ _ _ H2)/=[???] _]. 
+   eexists. eauto with ccs. exact/HR. 
  Qed.
 
  (** ** choice *)
  #[export] Instance pls_chain: forall {R: Chain b}, Proper (`R ==> `R ==> `R) pls.
  Proof.
    apply (Proper_symchain 2).
-   intros R HR p q Hpq r s Hrs l p0 Hp0.
+   move=>R HR p q Hpq r s Hrs l p0 Hp0.
    inverse_trans.
-   destruct (proj1 Hpq _ _ H3). eauto with ccs. 
-   destruct (proj1 Hrs _ _ H3). eauto with ccs.
+   (* FIX: idem *)
+   move:Hpq=>/=[/(_ _ _ H3)/=[???] _]. eauto with ccs. 
+   move:Hrs=>/=[/(_ _ _ H3)/=[???] _]. eauto with ccs. 
  Qed.
  
  (** ** parallel composition *)
@@ -192,6 +196,7 @@ Module CCS(Export M: N).
    apply (Proper_symchain 2).
    intros R HR p q Hpq r s Hrs l p0 Hp0.
    inversion_clear Hp0.
+   (* FIX: those sequences of destruct make [Qed] hang when using [b := symmetrise s] *)
     destruct (proj1 Hpq _ _ H). eexists. eauto with ccs. apply HR; auto. now step. 
     destruct (proj1 Hrs _ _ H). eexists. eauto with ccs. apply HR; auto. now step. 
     destruct (proj1 Hpq _ _ H).
@@ -675,7 +680,7 @@ Module CCS(Export M: N).
    split. apply Reflexive_wt. apply Symmetric_wt.
    assert (square (gfp wb) <= gfp wb) as H.
     apply: gfp_ind. apply: symmetric_pfp.
-     rewrite converse_square. apply monotone. apply: (weq_leq _ _ cnv_gfp). (* TODO: rework, coinduction.rel vs relationalgebra.rel *)
+     setoid_rewrite converse_square. apply monotone. apply: (weq_leq _ _ cnv_gfp). (* TODO: rework, coinduction.rel vs relationalgebra.rel *)
     intros x z [y xy yz] l x' xx'. 
     apply (gfp_pfp wb) in xy as [xy _].
     destruct (xy _ _ xx') as [y' yy' x'y'].
