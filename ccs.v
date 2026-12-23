@@ -99,7 +99,7 @@ Module CCS(Export M: N).
  (** the symmetrised version, defining (strong) bisimulations and bisimilarity *)
  (* TMP: [cap] is defined in a convoluted way in PartialOrders, which makes it inefficient
     for now we refrain from using it, and we define b explicitly*)
- (* Definition b: mon (S -> S -> Prop) := cap s (converse ∘ s ∘ converse). *)
+ (* Definition b := symmetrise converse s. *)
  Program Definition b: mon (S -> S -> Prop) :=
    mfun R => fun p q =>
               (forall l p', trans l p p' -> exists2 q', trans l q q' & R p' q')
@@ -144,12 +144,11 @@ Module CCS(Export M: N).
  (** * Equivalence closure *)
  
  (** elements of the final chain are equivalence relations *)
- #[export] Instance Equivalence_t {R: Chain b}: Equivalence `R.
+ #[export] Instance Equivalence_chain: forall R: Chain b, Equivalence `R.
  Proof.
-   constructor; revert R.
-   - apply Reflexive_symchain. intros R HR x l x' xx'. now exists x'. 
-   - apply Symmetric_symchain. 
-   - apply Transitive_symchain. intros R HR x y z xy yz l x' xx'.
+   apply Equivalence_symchain=>R HR; split.
+   - intros x l x' xx'. now exists x'. 
+   - intros x y z xy yz l x' xx'.
      destruct (xy _ _ xx') as [y' yy' x'y']. 
      destruct (yz _ _ yy') as [z' zz' y'z'].     
      exists z'; trivial. now transitivity y'.
@@ -582,7 +581,7 @@ Module CCS(Export M: N).
  Next Obligation. cbv. firstorder. Qed.
  
  (** the symmetrised version, defining weak bisimulations and bisimilarity *)
- (* Abbreviation wb := (cap w (comp converse (comp w converse))). *)
+ (* Abbreviation wb := (symmetrise converse w). *)
  Program Definition wb: mon (S -> S -> Prop) :=
    mfun R => fun p q =>
               (forall l p', trans l p p' -> exists2 q', wtrans l q q' & R p' q')

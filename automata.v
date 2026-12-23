@@ -3,7 +3,6 @@
 From Stdlib Require Import PeanoNat List. 
 From Coinduction Require Import all. Import CoindNotations.
 From AAC_tactics Require Import AAC. Import List ListNotations.
-Transparent cup bot.
 
 Set Implicit Arguments.
 
