@@ -1,4 +1,4 @@
-(** * Example: Milner's CCS 
+(** * Example: Milner's CCS
     
     references point to the following paper 
     Coinduction All the Way Up. Damien Pous. In Proc. LICS, 2016.
@@ -12,6 +12,9 @@ From RelationAlgebra Require Import kat prop rel comparisons kat_tac rewriting.
 From Coinduction Require Import all. Import CoindNotations.
 From AAC_tactics Require Import AAC.
 Set Implicit Arguments.
+
+(* TOMOVE *)
+(* Typeclasses Opaque Chain'_elem gfp_as_chain. *)
 
 Module Type N.
  Parameter N: Set.           (* channels names *)

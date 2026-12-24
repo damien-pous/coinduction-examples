@@ -3,6 +3,8 @@
 -arg -w -arg -rewrite-rw
 -arg -w -arg -notation-incompatible-prefix
 
+# -I ../aac-tactics/src/ 
+# -R ../aac-tactics/theories/ AAC_Tactics
 # -R ../partial-orders/theories/ PartialOrders
 # -R ../coinduction/theories/ Coinduction
 --rocq-package rocq-coinduction-examples

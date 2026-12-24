@@ -1,10 +1,6 @@
     Time |  Peak Mem | File Name            
 --------------------------------------------
-2m23.35s | 878536 ko | Total Time / Peak Mem
+1m02.26s | 774412 ko | Total Time / Peak Mem
 --------------------------------------------
-1m06.62s | 862400 ko | automata.vo          
-1m06.38s | 878536 ko | ccs.vo               
-0m08.03s | 587376 ko | streams.vo           
-0m01.30s | 480344 ko | divergence.vo        
-0m01.00s | 469712 ko | gpaco.vo             
-0m00.02s |  14892 ko | .RocqMakefile.d      
+0m37.03s | 774412 ko | ccs.vo               
+0m25.23s | 687068 ko | automata.vo          

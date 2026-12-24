@@ -16,7 +16,7 @@ invoke-rocqmakefile: RocqMakefile
 .PHONY: invoke-rocqmakefile $(KNOWNFILES)
 
 cleanall:: clean
-	rm -f RocqMakefile* *.d *.log */*.glob */.*.aux */*.vo*
+	rm -f RocqMakefile RocqMakefile.conf * *.d *.log */*.glob */.*.aux */*.vo*
 
 # This should be the last rule, to handle any targets not declared above
 %: invoke-rocqmakefile

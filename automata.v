@@ -4,6 +4,9 @@ From Stdlib Require Import PeanoNat List.
 From Coinduction Require Import all. Import CoindNotations.
 From AAC_tactics Require Import AAC. Import List ListNotations.
 
+(* TOMOVE *)
+(* Typeclasses Opaque Chain'_elem gfp_as_chain. *)
+
 Set Implicit Arguments.
 
 (** we take natural numbers as alphabet (letters) *)
@@ -381,18 +384,23 @@ Section d.
 
  (* this lemma should not be useful with better aac_tactics *)
  Lemma appM {x y z k k' l l'}: `R (x++y++k) (z++k') -> `R (x++y++l) (z++l') -> `R (x++y++k++l) (z++k'++l').
- Proof. 
+ Proof.
    intros K L. move: (app_chain _ _ K _ _ L)=>{K L}H.
    by aac_normalise in *.
  Qed.
    
  End s.
- 
+
+ (* TOMOVE *)
+ Instance cons_proper (R: Chain b) x: Proper (Internal.Sym.rel_of (R:=`R) 1) (@cons _ x) | 1.
+ Proof. cbn. exact/(app_chain [_] [_]). Qed.
+
  (** declaring the above instances makes it possible to use the [aac_reflexivity] tactic to solve equations modulo ACI *)
  Goal forall x y z: X, [x]++[y]++[x]++[z] ~ [y]++[x]++[z].
  Proof.
    intros.
-   aac_reflexivity.             (* TOFIX: aac super slow since the move to partialorders *)
+   (* Set Typeclasses Debug Verbosity 2. *)
+   aac_reflexivity.             (* TOFIX: aac slow since the move to partialorders *)
  Qed.
 
 End d.
