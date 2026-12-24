@@ -369,6 +369,9 @@ Section d.
 
  Section s.
  Context {R: Chain b}. 
+ #[export] Instance aac_lift: AAC_lift `R `R.
+ (* this existing instance is needed below for [aac_normalise] to work in the proof of [appM] below *)
+ Proof. typeclasses eauto. Qed.
  #[export] Instance aac_appA: Associative `R (@app _).
  Proof. repeat intro. now rewrite appA. Qed.
  #[export] Instance aac_appC: Commutative `R (@app _).
@@ -382,14 +385,11 @@ Section d.
  Lemma appM {x y z k k' l l'}: `R (x++y++k) (z++k') -> `R (x++y++l) (z++l') -> `R (x++y++k++l) (z++k'++l').
  Proof. 
    intros K L.
- Admitted.
- (*   rewrite appA, K. *)
- (*   rewrite <-appA, (appC k' l), appA, L. *)
- (*   now rewrite <-appA, (appC l' k'), appA. *)
- (* Qed. *)
+   pose proof (app_chain _ _ K _ _ L) as H.
+   now aac_normalise in *. 
+ Qed.
    
  End s.
-
  
  (** declaring the above instances makes it possible to use the [aac_reflexivity] tactic to solve equations modulo ACI *)
  Goal forall x y z: X, [x]++[y]++[x]++[z] ~ [y]++[x]++[z].
