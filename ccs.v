@@ -97,17 +97,7 @@ Module CCS(Export M: N).
  Next Obligation. cbv. firstorder. Qed.
  
  (** the symmetrised version, defining (strong) bisimulations and bisimilarity *)
- (* TMP: [cap] on monotone functions is defined in a convoluted way in PartialOrders,
-    which produces hanging Qed at a few places
-    for now we refrain from using it, and we define b explicitly*)
- Definition b_unused := symmetrise converse s.
- Program Definition b: mon (S -> S -> Prop) :=
-   mfun R => fun p q =>
-              (forall l p', trans l p p' -> exists2 q', trans l q q' & R p' q')
-              /\ (forall l q', trans l q q' -> exists2 p', trans l p p' & R p' q').
- Next Obligation. cbv. firstorder. Qed.
- Instance bs: Symmetrical converse b s.
- Proof. done. Qed.
+ Definition b := symmetrise s.
  
  Notation "p ~ q" := (gfp b p%ccs q%ccs) (at level 70).
  (** notations  for easing readability in proofs by enhanced coinduction *)
@@ -130,13 +120,13 @@ Module CCS(Export M: N).
  Lemma parA: forall p q r, p ∥ (q ∥ r) ~ (p ∥ q) ∥ r.
  Proof.
    coinduction R H=>p q r.
-   (* cbn. sorry. Qed. *) (* FIX: here, with [b := symmetrise s], Qed hangs *)
-   split=>l p' pp'; inverse_trans; eauto with ccs.
+   split=>l p' pp'/=; inverse_trans; eauto with ccs.
  Qed.
- 
+
  Lemma par0p: forall p, 0 ∥ p ~ p.
  Proof.
-   coinduction R H=>p; split=>l p' pp'; inverse_trans; eauto with ccs.
+   coinduction R H=>p.
+   split=>l p' pp'/=; inverse_trans; eauto with ccs.
  Qed.
 
  (** we prove more laws below, but first we need to establish the validity of up-to congruence, i.e., with the companion, that for all R, [t R] is a congruence w.r.t. CCS operators.
@@ -173,8 +163,7 @@ Module CCS(Export M: N).
    apply (Proper_symchain 1).
    move=>R HR p q Hpq l p' pp'. 
    inverse_trans.
-   (* FIX the /= below is required for [Qed] not to hang, when using [b := symmetrise s] *)
-   move:Hpq=>/=[/(_ _ _ H2)/=[???] _]. 
+   destruct (Hpq.1 _ _ H2).
    eexists. eauto with ccs. exact/HR. 
  Qed.
 
@@ -184,9 +173,8 @@ Module CCS(Export M: N).
    apply (Proper_symchain 2).
    move=>R HR p q Hpq r s Hrs l p0 Hp0.
    inverse_trans.
-   (* FIX: idem *)
-   move:Hpq=>/=[/(_ _ _ H3)/=[???] _]. eauto with ccs. 
-   move:Hrs=>/=[/(_ _ _ H3)/=[???] _]. eauto with ccs. 
+   destruct (Hpq.1 _ _ H3). eauto with ccs. 
+   destruct (Hrs.1 _ _ H3). eauto with ccs. 
  Qed.
  
  (** ** parallel composition *)
@@ -196,13 +184,12 @@ Module CCS(Export M: N).
    apply (Proper_symchain 2).
    intros R HR p q Hpq r s Hrs l p0 Hp0.
    inversion_clear Hp0.
-   (* FIX: those sequences of destruct make [Qed] hang when using [b := symmetrise s] *)
-    destruct (proj1 Hpq _ _ H). eexists. eauto with ccs. apply HR; auto. now step. 
-    destruct (proj1 Hrs _ _ H). eexists. eauto with ccs. apply HR; auto. now step. 
-    destruct (proj1 Hpq _ _ H).
-    destruct (proj1 Hrs _ _ H0). eexists. eauto with ccs. now apply HR. 
-    destruct (proj1 Hpq _ _ H).
-    destruct (proj1 Hrs _ _ H0). eexists. eauto with ccs. now apply HR. 
+    destruct (Hpq.1 _ _ H). eexists. eauto with ccs. apply HR; auto. now step. 
+    destruct (Hrs.1 _ _ H). eexists. eauto with ccs. apply HR; auto. now step. 
+    destruct (Hpq.1 _ _ H).
+    destruct (Hrs.1 _ _ H0). eexists. eauto with ccs. now apply HR. 
+    destruct (Hpq.1 _ _ H).
+    destruct (Hrs.1 _ _ H0). eexists. eauto with ccs. now apply HR. 
  Qed.
  
  (** ** replication (the challenging operation) *)
@@ -248,7 +235,7 @@ Module CCS(Export M: N).
     now rewrite parA -2!unfold_rep.
    intros H.
    assert (H': trans l (!p ∥ (p∥p)) (!p∥p1)) by auto with ccs.
-   destruct (proj1 (gfp_pfp b _ _ E) _ _ H'). eexists. eauto with ccs. symmetry. assumption.
+   destruct ((gfp_pfp b _ _ E).1 _ _ H'). eexists. eauto with ccs. symmetry. assumption.
  Qed.
 
  (** Lemma 8.4 
@@ -260,8 +247,8 @@ Module CCS(Export M: N).
    apply (Proper_symchain 1).
    intros R HR p q Hpq l p0 Hp0.
    apply rep_trans in Hp0 as [p1 ppp1 p0p1]. 
-   assert (H: b `R (par p p) (par q q)) by exact: par_chain.
-   destruct (proj1 H _ _ ppp1) as [q1 qqq1 p1q1].
+   have H: (b: mon _) `R (par p p) (par q q) by exact/par_chain. 
+   destruct (H.1 _ _ ppp1) as [q1 qqq1 p1q1].
    apply rep_trans' in qqq1 as [q0 Hq0 q0q1].
    eexists. eassumption.
    rewrite p0p1 q0q1. now rewrite ->Hpq, p1q1.
@@ -586,14 +573,7 @@ Module CCS(Export M: N).
  Next Obligation. cbv. firstorder. Qed.
  
  (** the symmetrised version, defining weak bisimulations and bisimilarity *)
- (* Abbreviation wb := (symmetrise converse w). *)
- Program Definition wb: mon (S -> S -> Prop) :=
-   mfun R => fun p q =>
-              (forall l p', trans l p p' -> exists2 q', wtrans l q q' & R p' q')
-              /\ (forall l q', trans l q q' -> exists2 p', wtrans l p p' & R p' q').
- Next Obligation. cbv. firstorder. Qed.
- Instance wbs: Symmetrical converse wb w.
- Proof. done. Qed.              (* this Qed takes loong because of the complex definition of cap *)
+ Definition wb := symmetrise w.
 
  Notation "p ≈ q" := (gfp wb p%ccs q%ccs) (at level 70).
  (** notations  for easing readability in proofs by enhanced coinduction *)
@@ -615,7 +595,7 @@ Module CCS(Export M: N).
  Proof.
    step. split.
    - intros l p' H. exists p'. apply wcons with p; auto with ccs. reflexivity.
-   - intros l p' H. inverse_trans. exists p'; eauto with ccs. 
+   - intros l p' H. simpl. inverse_trans. exists p'; eauto with ccs. 
  Qed.
 
 
@@ -679,7 +659,7 @@ Module CCS(Export M: N).
  Proof.
    split. apply Reflexive_wt. apply Symmetric_wt.
    assert (square (gfp wb) <= gfp wb) as H.
-    apply: gfp_ind. apply: symmetric_pfp.
+    apply: gfp_ind. apply: symmetric_pfp. done. 
      setoid_rewrite converse_square. apply monotone. apply: (weq_leq _ _ cnv_gfp). (* TODO: rework, coinduction.rel vs relationalgebra.rel *)
     intros x z [y xy yz] l x' xx'. 
     apply (gfp_pfp wb) in xy as [xy _].
