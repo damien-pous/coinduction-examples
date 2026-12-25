@@ -1,6 +1,9 @@
     Time |  Peak Mem | File Name            
 --------------------------------------------
-1m02.26s | 774412 ko | Total Time / Peak Mem
+1m06.74s | 769112 ko | Total Time / Peak Mem
 --------------------------------------------
-0m37.03s | 774412 ko | ccs.vo               
-0m25.23s | 687068 ko | automata.vo          
+0m35.20s | 769112 ko | ccs.vo               
+0m21.26s | 683180 ko | automata.vo          
+0m07.99s | 583764 ko | streams.vo           
+0m01.28s | 484316 ko | divergence.vo        
+0m01.01s | 468048 ko | gpaco.vo             
